@@ -1,0 +1,356 @@
+{
+  "name": "Boston University",
+  "about": "Boston University's public web standards: the Minimum Web Accessibility Standards (MWAS), the WordPress launch requirements, the PDF guidance and the Website Policy. Requirement text is quoted from the pages listed under links, read on the date in standard.read.",
+  "match": [
+    "bu.edu"
+  ],
+  "standard": {
+    "name": "Boston University Minimum Web Accessibility Standards (MWAS)",
+    "short": "MWAS",
+    "url": "https://www.bu.edu/mwas/",
+    "basis": "WCAG 2.0 Level AA",
+    "read": "2026-11-27"
+  },
+  "checkpoints": {
+    "1": "Text Alternatives",
+    "2": "Multimedia Captions and Transcripts",
+    "3": "Content Organized Independent of Style",
+    "4": "Conveying Information with Color",
+    "5": "Sufficient Contrast for Color Combinations",
+    "6": "Resizable Text",
+    "7": "HTML Tables",
+    "8": "Frames / iframes",
+    "9": "Keyboard Navigation and Focus",
+    "10": "Seizures",
+    "11": "Navigation and Wayfinding",
+    "12": "Adequate Time for Tasks",
+    "13": "An Understandable User Experience",
+    "14": "Best Practices and Standards Compliance"
+  },
+  "links": [
+    {
+      "label": "BU Minimum Web Accessibility Standards",
+      "url": "https://www.bu.edu/mwas/"
+    },
+    {
+      "label": "BU Website Policy",
+      "url": "https://www.bu.edu/policies/website-policy/"
+    },
+    {
+      "label": "TechWeb: writing accessible content in WordPress",
+      "url": "https://www.bu.edu/tech/services/cccs/websites/www/wordpress/how-to/accessible-content/"
+    },
+    {
+      "label": "TechWeb: staging sites and launch requirements",
+      "url": "https://www.bu.edu/tech/services/cccs/websites/www/wordpress/how-to/staging-sites/"
+    },
+    {
+      "label": "BU guidance on accessible PDFs",
+      "url": "https://sites.bu.edu/webaccessibility/pdfs/"
+    }
+  ],
+  "team_name": "BU IS&T (IT Help Center, ithelp@bu.edu)",
+  "required_link_text": [
+    "click here",
+    "here",
+    "click",
+    "learn more"
+  ],
+  "login_pattern": "shib\\.bu\\.edu|weblogin\\.bu\\.edu",
+  "policy": {
+    "accessibility_contact": true
+  },
+  "page": {
+    "locate": [
+      {
+        "class": "\\bprofile-single-details\\b",
+        "where": "Profile details (BU Profiles template)",
+        "kind": "template"
+      },
+      {
+        "class": "\\bbulp-(news|events|calendar|child-nav|profiles)\\b|\\bprofile-(listing|link|item)\\b|\\bprofile-link-\\w+",
+        "where": "Generated listing",
+        "kind": "listing"
+      },
+      {
+        "class": "\\bbu-banner\\b",
+        "where": "Page banner",
+        "kind": "banner"
+      },
+      {
+        "class": "\\bbulp-section\\b|\\bcontent-area\\b",
+        "where": "Page content",
+        "kind": "content"
+      }
+    ],
+    "content_selectors": [
+      ".content-area",
+      ".bulp-section"
+    ],
+    "scope_selectors": [
+      ".bu-banner"
+    ],
+    "background_media": ".bu-banner",
+    "nav_target_min": 48
+  },
+  "known_issues": [
+    {
+      "rules": "color-contrast",
+      "match": "search-submit|button[^>]*search",
+      "owner": "BU theme (search button)",
+      "note": "The theme's search button has transparent text over an icon, so checkers report no contrast on every page. Look at the button once to confirm it is visible."
+    },
+    {
+      "rules": "color-contrast",
+      "match": "bus-button|sharing-anchor|bus-block",
+      "owner": "BU Sharing (plugin)",
+      "note": "The Share button on posts is written by the BU Sharing plugin, so an editor cannot change its colors."
+    },
+    {
+      "rules": "heading-order",
+      "match": "bu-banner-(sub)?title",
+      "owner": "BU Banners (plugin)",
+      "note": "BU Banners sets the heading level of a banner's title and subtitle. Where the content allows, add a Heading 2 before headings that follow the banner."
+    },
+    {
+      "rules": "frame-title",
+      "match": "bu-banner-video",
+      "owner": "BU Banners (plugin)",
+      "note": "BU Banners writes the background video's frame."
+    },
+    {
+      "rules": "link-generic",
+      "match": "bulp-news|bulp-events|bulp-article|more-link|read-more",
+      "owner": "BU Landing Pages (plugin) or the theme",
+      "note": "\"Read more\" and \"Details\" links written by a generated listing of posts or events."
+    },
+    {
+      "rules": "label|select-name|aria-allowed-role",
+      "match": "bu-filtering",
+      "owner": "BU Filtering (plugin)",
+      "note": "Filter controls written by the BU Filtering plugin."
+    },
+    {
+      "rules": "aria-.*",
+      "match": "bu-slideshow",
+      "owner": "BU Slideshow (plugin)",
+      "note": "BU Slideshow writes its own navigation markup."
+    },
+    {
+      "rules": "aria-allowed-role",
+      "match": "bu_collapsible",
+      "owner": "BU collapsible shortcode",
+      "note": "The collapsible shortcode sets the role on its heading."
+    }
+  ],
+  "checks": {
+    "image-alt": {
+      "checkpoint": 1,
+      "requirement": "Use the alt attribute of the HTML image tag to provide a description of images when the image presents additional content that is not fully represented by surrounding text in the page.",
+      "required": true
+    },
+    "alt-filename": {
+      "checkpoint": 1,
+      "required": true
+    },
+    "alt-long": {
+      "checkpoint": 1
+    },
+    "alt-image-of": {
+      "checkpoint": 1
+    },
+    "image-redundant-alt": {
+      "checkpoint": 1
+    },
+    "alt-empty-informational": {
+      "checkpoint": 1,
+      "requirement": "Use a blank alt attribute for graphics/images that are purely decorative."
+    },
+    "media-autoplay": {
+      "checkpoint": 2,
+      "requirement": "Video or audio content does not \"autoplay\" on page load. Purely decorative and/or background videos are exempt from this requirement.",
+      "required": true
+    },
+    "media-captions": {
+      "checkpoint": 2,
+      "requirement": "Full-text, verbatim, captions that are synchronized with the presentation should be provided for all video content."
+    },
+    "empty-heading": {
+      "checkpoint": 3,
+      "requirement": "Properly nested HTML headings (h1, h2, h3, etc.) and semantic HTML elements should be used throughout.",
+      "required": true
+    },
+    "heading-order": {
+      "checkpoint": 3,
+      "requirement": "Properly nested HTML headings (h1, h2, h3, etc.) and semantic HTML elements should be used throughout.",
+      "required": true
+    },
+    "page-has-heading-one": {
+      "checkpoint": 3,
+      "requirement": "Properly nested HTML headings (h1, h2, h3, etc.) and semantic HTML elements should be used throughout.",
+      "required": true
+    },
+    "heading-h1-in-content": {
+      "checkpoint": 3,
+      "requirement": "Properly nested HTML headings (h1, h2, h3, etc.) and semantic HTML elements should be used throughout.",
+      "required": true
+    },
+    "heading-text-block": {
+      "checkpoint": 3,
+      "requirement": "Properly nested HTML headings (h1, h2, h3, etc.) and semantic HTML elements should be used throughout.",
+      "required": true
+    },
+    "list": {
+      "checkpoint": 3,
+      "requirement": "Lists should be marked up in HTML as lists.",
+      "required": true
+    },
+    "fake-list": {
+      "checkpoint": 3,
+      "requirement": "Lists should be marked up in HTML as lists."
+    },
+    "link-in-text-block": {
+      "checkpoint": 4,
+      "requirement": "Color is not used as the only visual means of conveying information, indicating an action, prompting a response, or distinguishing a visual element.",
+      "required": true
+    },
+    "color-contrast": {
+      "checkpoint": 5,
+      "requirement": "The visual presentation of text and images of text has a contrast ratio of at least 4.5:1 for content body type, and 3:1 for large text (e.g. headings).",
+      "required": true
+    },
+    "table": {
+      "checkpoint": 7,
+      "requirement": "Identify row and column headers with the th tag.",
+      "required": true
+    },
+    "table-no-headers": {
+      "checkpoint": 7,
+      "requirement": "Identify row and column headers with the th tag.",
+      "required": true
+    },
+    "table-layout": {
+      "checkpoint": 7,
+      "requirement": "Do not use HTML tables for page or content layout.",
+      "required": true,
+      "fix": "Use the Columns block or a list instead of a table. For staff listings, the BU Profiles plugin lays people out without a table."
+    },
+    "frame-title": {
+      "checkpoint": 8,
+      "requirement": "Frames/iframes use the title attribute identifying their purpose and describing their content.",
+      "required": true
+    },
+    "label": {
+      "checkpoint": 9,
+      "requirement": "Web-based forms must support assistive technology to access the information, field elements, and functionality required for completion and submission of the form, including all directions and cues.",
+      "required": true
+    },
+    "link-generic": {
+      "checkpoint": 11,
+      "requirement": "Do not use \"click here\" or \"here\" for link text."
+    },
+    "link-doc-type": {
+      "checkpoint": 11,
+      "required": true
+    },
+    "target-nav": {
+      "checkpoint": 11,
+      "requirement": "To accommodate users of touch devices, navigation icons/buttons must use a minimum touch-target size of 48 pixels x 48 pixels."
+    },
+    "meta-refresh": {
+      "checkpoint": 12,
+      "requirement": "Do not used timed server redirects.",
+      "required": true,
+      "fix": "Remove the timed redirect. To send visitors to a new address, ask the BU IT Help Center (ithelp@bu.edu) for a redirect."
+    },
+    "html-has-lang": {
+      "checkpoint": 13,
+      "requirement": "The language of the page and language of the content can be programmatically determined.",
+      "required": true
+    },
+    "link-name": {
+      "checkpoint": 14,
+      "requirement": "All user interface components (including form elements, links and components generated by scripts) can be programmatically determined by assistive technologies.",
+      "required": true
+    },
+    "button-name": {
+      "checkpoint": 14,
+      "requirement": "All user interface components (including form elements, links and components generated by scripts) can be programmatically determined by assistive technologies.",
+      "required": true
+    },
+    "aria": {
+      "checkpoint": 14,
+      "requirement": "All user interface components (including form elements, links and components generated by scripts) can be programmatically determined by assistive technologies.",
+      "required": true
+    },
+    "axe-other": {
+      "checkpoint": 14,
+      "requirement": "All user interface components (including form elements, links and components generated by scripts) can be programmatically determined by assistive technologies."
+    },
+    "duplicate-id": {
+      "checkpoint": 14,
+      "requirement": "When using hand-crafted HTML ensure all elements have complete start and end tags, elements are nested according to their specifications, elements do not contain duplicate attributes, and any IDs are unique.",
+      "required": true
+    },
+    "mobile-overflow": {
+      "requirement": "Must work fully with mobile browsers. If anything is broken when browsing with a mobile device, the site cannot be launched.",
+      "requirement_from": "BU's WordPress launch requirements",
+      "note": "BU's WordPress launch requirements",
+      "required": true
+    },
+    "placeholder": {
+      "requirement": "Cannot have \"coming soon,\" or \"under construction\" pages.",
+      "requirement_from": "BU's WordPress launch requirements",
+      "note": "BU's WordPress launch requirements",
+      "required": true
+    },
+    "page-title-old": {
+      "requirement": "Cannot have \"coming soon,\" or \"under construction\" pages.",
+      "requirement_from": "BU's WordPress launch requirements",
+      "note": "BU's WordPress launch requirements"
+    },
+    "blank-page": {
+      "requirement": "Cannot have blank pages.",
+      "requirement_from": "BU's WordPress launch requirements",
+      "note": "BU's WordPress launch requirements",
+      "required": true
+    },
+    "inline-style": {
+      "requirement": "Cannot use in-line styles or use text/image formatting inconsistent with the approved BU WordPress themes.",
+      "requirement_from": "BU's WordPress launch requirements",
+      "note": "BU's WordPress launch requirements",
+      "required": true
+    },
+    "pasted-word": {
+      "requirement": "Cannot use in-line styles or use text/image formatting inconsistent with the approved BU WordPress themes.",
+      "requirement_from": "BU's WordPress launch requirements",
+      "note": "BU's WordPress launch requirements",
+      "required": true
+    },
+    "pdf-untagged": {
+      "requirement": "All uploaded PDFs must includes tags for accessibility in order to comply with our Minimum Web Accessibility Standards",
+      "requirement_from": "BU's PDF accessibility guidance",
+      "note": "BU's PDF accessibility guidance",
+      "required": true
+    },
+    "pdf-no-title": {
+      "requirement": "Use a document title (required)",
+      "requirement_from": "BU's PDF accessibility guidance",
+      "note": "BU's PDF accessibility guidance",
+      "required": true
+    },
+    "a11y-contact": {
+      "requirement": "Each University Website on a University Domain must indicate, in plain text, a method for users to contact a responsible University employee if the user is having trouble accessing the University Website's content.",
+      "requirement_from": "BU's Website Policy",
+      "note": "BU's Website Policy",
+      "required": true,
+      "fix": "Add a line to the footer or contact page. The policy suggests: \"If you experience a barrier that affects your ability to access Boston University websites, videos, online forms, or other information technology, please send a detailed message to\" followed by a bu.edu address someone reads."
+    },
+    "link-title-redundant": {
+      "note": "Good practice"
+    },
+    "underline-emphasis": {
+      "note": "Good practice (BU accessible content tips)"
+    }
+  }
+}

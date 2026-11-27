@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- A page whose content is sound and whose only problems sit in what a theme writes: no
+     language on the html element, a search button with no name in the header, an image with
+     no alternative text in the footer, and no main landmark. An editor cannot fix any of them
+     by editing the page. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visiting the Herbarium | Department of Botany</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 sans-serif; color: rgb(20,20,20); background: rgb(255,255,255); }
+    header, footer, .site-content { padding: 12px 20px; }
+    header button { width: 48px; height: 48px; }
+  </style>
+</head>
+<body class="page">
+  <header role="banner">
+    <p><a href="/">Department of Botany</a></p>
+    <button class="search-toggle"><svg width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle></svg></button>
+  </header>
+  <div class="site-content">
+    <article>
+      <h1 class="entry-title">Visiting the Herbarium</h1>
+      <div class="entry-content">
+        <p>The herbarium is open to visitors on weekday afternoons. Write to the curator a week ahead so a
+        desk can be set aside for you.</p>
+        <h2>What to bring</h2>
+        <ul>
+          <li>A photo ID</li>
+          <li>A list of the specimens you want to see</li>
+        </ul>
+        <p>Read the <a href="/herbarium/handling/">specimen handling guide</a> before you come.</p>
+      </div>
+    </article>
+  </div>
+  <footer role="contentinfo">
+    <p>Department of Botany, 1 Example Street</p>
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="120" height="40">
+  </footer>
+</body>
+</html>

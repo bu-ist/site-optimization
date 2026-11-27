@@ -1,0 +1,21 @@
+{
+  "name": "site-checkup",
+  "version": "0.1.0",
+  "description": "Check a website the way its visitors meet it and get a plain list of what to fix: accessibility problems ranked by harm, image descriptions, broken links, PDFs and slow pages. Written for people who edit a site and are not developers. Reads public pages only; needs Python 3.9 or newer and Chrome or Edge.",
+  "author": {
+    "name": "Boston University IS&T Web Team"
+  },
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/bu-ist/site-optimization",
+  "repository": "https://github.com/bu-ist/site-optimization",
+  "keywords": [
+    "accessibility",
+    "wcag",
+    "alt-text",
+    "broken-links",
+    "page-speed",
+    "pdf",
+    "wordpress",
+    "website"
+  ]
+}

@@ -1,0 +1,40 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.9", "3.13"]
+        exclude:
+          - os: macos-latest
+            python: "3.9"
+    env:
+      PYTHON: python
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # The hosted Linux runner does not let Chrome start its own sandbox.
+      - name: Let Chrome start on the Linux runner
+        if: runner.os == 'Linux'
+        run: echo "SITE_CHECKUP_CHROME_FLAGS=--no-sandbox" >> "$GITHUB_ENV"
+      - name: Is this computer ready?
+        shell: bash
+        run: python skills/site-checkup/scripts/checkup.py doctor
+      - name: Run the tests
+        shell: bash
+        run: bash tests/run-tests.sh

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- A whole page with one planted problem per axe rule listed in expected.json:
+       html-has-lang        the html element has no lang
+       document-title       no title
+       image-alt            an image with no alt
+       label                a text field with no label
+       button-name          an icon-only button with no name
+       link-name            an empty link
+       color-contrast       pale gray text on white
+       heading-order        Heading 1 followed by Heading 4   (good practice)
+       landmark-one-main    no main landmark                  (good practice)
+       region               content outside landmarks         (good practice)
+     The page loads nothing: the check supplies axe-core itself. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    .faint   { color: rgb(190,190,190); background: rgb(255,255,255); }
+    .iconbtn { border: 0; background: rgb(238,238,238); }
+  </style>
+</head>
+<body>
+  <h1>Quarterly Accessibility Report</h1>
+  <h4>Overview</h4>
+  <p class="faint">Low-contrast gray text on white.</p>
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="80" height="80">
+  <p>Search: <input type="text" name="q"></p>
+  <button class="iconbtn"><svg width="16" height="16" aria-hidden="true"><rect width="16" height="16"></rect></svg></button>
+  <p>See our <a href="/policy"></a> for details.</p>
+</body>
+</html>

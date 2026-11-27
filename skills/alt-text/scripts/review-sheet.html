@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alt text review</title>
+<style>
+:root {
+  --bg: #ffffff; --card: #ffffff; --text: #1b1b1b; --muted: #4a4a4a; --line: #767676; --link: #0b4f9e;
+  --primary: #0b4f9e; --on-primary: #ffffff; --soft: #f1f4f8; --focus: #0b4f9e; --note: #fff4d6;
+  --off-bg: #e6e6e6; --off-text: #595959;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121416; --card: #1b1e22; --text: #f0f0f0; --muted: #c8c8c8; --line: #8f8f8f; --link: #9cc7ff;
+    --primary: #9cc7ff; --on-primary: #0b1b2b; --soft: #24282d; --focus: #ffd24a; --note: #3a3113;
+    --off-bg: #2c2f33; --off-text: #b4b4b4;
+  }
+}
+* { box-sizing: border-box; }
+body { font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text);
+  background: var(--bg); margin: 0; }
+header, main, footer { max-width: 56rem; margin: 0 auto; padding: 0 1.25rem; }
+header { padding-top: 1.5rem; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 0; }
+h3 { font-size: 1.05rem; margin: 1.25rem 0 .25rem; }
+a { color: var(--link); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: .5rem .75rem; z-index: 2; }
+.muted { color: var(--muted); }
+.how { background: var(--soft); border-radius: .4rem; padding: .75rem 1.25rem; margin: 1rem 0; }
+.how h2 { margin-bottom: .25rem; }
+.how ol { margin: .25rem 0; padding-left: 1.4rem; }
+.bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin: 1rem 0; }
+.bar p { margin: 0 auto 0 0; font-weight: 600; }
+button { font: inherit; min-height: 2.75rem; padding: .5rem 1rem; border-radius: .4rem; border: 2px solid var(--primary);
+  background: var(--card); color: var(--text); cursor: pointer; }
+button.primary { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+button.quiet { border-color: var(--line); }
+button:disabled { background: var(--off-bg); color: var(--off-text); border-color: var(--off-bg); cursor: not-allowed; }
+#status { min-height: 1.6rem; margin: .5rem 0 1rem; font-weight: 600; }
+.card { border: 1px solid var(--line); border-radius: .5rem; background: var(--card); margin: 0 0 1rem;
+  scroll-margin-top: 1rem; }
+.toggle { width: 100%; text-align: left; border: 0; border-radius: .5rem; background: transparent; display: flex; flex-wrap: wrap;
+  gap: .25rem 1rem; align-items: baseline; padding: .9rem 1rem; }
+.toggle .num { font-weight: 700; }
+.toggle .where { flex: 1 1 12rem; font-weight: 400; overflow-wrap: anywhere; }
+.toggle .state { font-weight: 600; border: 1px solid var(--line); border-radius: 1rem; padding: 0 .7rem; white-space: nowrap; }
+/* The open or closed mark is drawn, not typed, so it has no text for a screen reader or a contrast check. */
+.toggle .mark { display: inline-block; width: .6rem; height: .6rem; margin-right: .2rem; border-right: .18rem solid currentColor;
+  border-bottom: .18rem solid currentColor; transform: rotate(-45deg); }
+.toggle[aria-expanded="true"] .mark { transform: rotate(45deg); }
+.panel { padding: 0 1rem 1.25rem; border-top: 1px solid var(--line); }
+.shot { margin: 1rem 0 .25rem; }
+.shot img { display: block; max-width: 100%; max-height: 60vh; border: 1px solid var(--line); background: var(--soft); }
+.note { background: var(--note); border-left: .3rem solid var(--line); padding: .5rem .75rem; margin: .75rem 0; }
+dl { margin: .5rem 0; }
+dt { font-weight: 600; margin-top: .5rem; }
+dd { margin: 0; overflow-wrap: anywhere; }
+label { font-weight: 600; }
+textarea { font: inherit; width: 100%; min-height: 4.5rem; padding: .5rem; border: 2px solid var(--line); border-radius: .3rem;
+  background: var(--bg); color: var(--text); }
+.tick { display: flex; gap: .6rem; align-items: flex-start; margin: .9rem 0; }
+.tick input { width: 1.5rem; height: 1.5rem; margin: .1rem 0 0; flex: none; accent-color: var(--primary); }
+.tick label { font-weight: 400; }
+.tick.must label { font-weight: 600; }
+.choices { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 .25rem; }
+.hint { margin: .25rem 0; color: var(--muted); }
+.after { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+footer { padding-bottom: 3rem; }
+</style>
+</head>
+<body>
+<header>
+  <a class="skip" href="#list">Skip to the images</a>
+  <h1>Alt text review</h1>
+  <p id="site" class="muted"></p>
+</header>
+<main>
+  <section class="how" aria-labelledby="how">
+    <h2 id="how">How this works</h2>
+    <ol>
+      <li>Open an image. Each one is closed until you open it, because nothing can be accepted unseen.</li>
+      <li>Compare the drafted alt text with the image and the page it is on. You know the image; the draft was written from the picture and the page text.</li>
+      <li>Correct the text if it is wrong, then choose Accept. Choose Skip to leave the image as it is.</li>
+      <li>When you have finished, choose Save decisions. Nothing on your site changes: the file goes to your Downloads folder and is used to write your list of changes.</li>
+    </ol>
+  </section>
+  <div class="bar">
+    <p id="progress"></p>
+    <button type="button" class="quiet" id="next">Open the next undecided image</button>
+    <button type="button" class="primary" id="save">Save decisions</button>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="list"></div>
+</main>
+<footer>
+  <p><button type="button" class="primary" id="save2">Save decisions</button></p>
+  <p class="muted">Your choices are kept in this browser while you work, so closing the page does not lose them.</p>
+</footer>
+<script>
+"use strict";
+const DATA = /*__DATA__*/null;
+
+// One decision per image, each made on its own card. No control decides for more than one
+// image: a draft is only as good as the check a person gives it, and such a control skips the check.
+(function () {
+  const rows = (DATA && DATA.rows) || [];
+  const STORE = "alt-review-" + ((DATA && DATA.id) || "none");
+  const LABEL = { pending: "Not decided", accept: "Accepted", edit: "Accepted with your changes",
+                  decorative: "Marked as decoration", skip: "Skipped" };
+  const LONG = 150;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch (e) { saved = {}; }
+
+  const state = rows.map(function (row) {
+    const s = saved[row.p.key] || {};
+    return {
+      decision: s.decision || "pending",
+      text: typeof s.text === "string" ? s.text : (row.p.decorative ? "" : (row.p.proposed_alt || "")),
+      viewed: !!s.viewed,
+      facts: !!s.facts,
+      library: typeof s.library === "boolean" ? s.library : !!row.p.update_library
+    };
+  });
+  const ui = [];
+
+  function keep() {
+    const out = {};
+    rows.forEach(function (row, i) { out[row.p.key] = state[i]; });
+    try { localStorage.setItem(STORE, JSON.stringify(out)); } catch (e) { /* private window: choices last until the page closes */ }
+  }
+
+  function el(tag, attrs, kids) {
+    const node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "text") { node.textContent = attrs[k]; }
+      else if (attrs[k] === true) { node.setAttribute(k, ""); }
+      else if (attrs[k] !== false && attrs[k] != null) { node.setAttribute(k, attrs[k]); }
+    });
+    (kids || []).forEach(function (kid) { if (kid) { node.appendChild(typeof kid === "string" ? document.createTextNode(kid) : kid); } });
+    return node;
+  }
+
+  function say(message) {
+    const box = document.getElementById("status");
+    box.textContent = "";
+    window.setTimeout(function () { box.textContent = message; }, 30);
+  }
+
+  function decided() { return state.filter(function (s) { return s.decision !== "pending"; }).length; }
+
+  function progress() {
+    document.getElementById("progress").textContent = decided() + " of " + rows.length + " decided";
+  }
+
+  function pageName(r) {
+    return r.post_title || r.permalink || "Media Library";
+  }
+
+  function currentAlt(r) {
+    if (r.alt == null) { return "None. The image has no alt text at all."; }
+    if (!String(r.alt).trim()) { return "Empty. Screen readers pass over this image."; }
+    return r.alt;
+  }
+
+  function term(list, name, value) {
+    if (value) { list.appendChild(el("dt", { text: name })); list.appendChild(typeof value === "string" ? el("dd", { text: value }) : value); }
+  }
+
+  // Why Accept is not available yet, in words; "" when it is.
+  function blocked(i) {
+    const p = rows[i].p, s = state[i], text = s.text.trim();
+    if (!s.viewed) { return "Open the image before deciding."; }
+    if (/[<>]/.test(text)) { return "Alt text cannot contain the characters < or >. Reword it without them."; }
+    if (!text && !p.decorative) { return "Type alt text to accept, or choose one of the other buttons."; }
+    if (text && p.confirm_facts && !s.facts) { return "Tick the box above once you have checked the names, numbers and wording. Accept is available after that."; }
+    return "";
+  }
+
+  function refresh(i) {
+    const u = ui[i], s = state[i], p = rows[i].p, why = blocked(i), text = s.text.trim();
+    u.card.setAttribute("data-state", s.decision);
+    u.stateLabel.textContent = LABEL[s.decision];
+    u.accept.disabled = !!why;
+    u.accept.textContent = !text && p.decorative ? "Accept: leave the alt text empty" : "Accept this alt text";
+    u.hint.textContent = why;
+    u.img.setAttribute("alt", s.decision === "decorative" ? "" : text);
+    u.count.textContent = text.length + (text.length === 1 ? " character." : " characters.") +
+      (text.length > LONG ? " This is long for alt text. Detail belongs in the page text or a caption, where everyone can read it." : " Aim for about one sentence.");
+    u.undo.hidden = s.decision === "pending";
+    progress();
+  }
+
+  function open(i, focus) {
+    const u = ui[i];
+    u.toggle.setAttribute("aria-expanded", "true");
+    u.panel.hidden = false;
+    if (!state[i].viewed) { state[i].viewed = true; keep(); }
+    refresh(i);
+    if (focus) { u.card.scrollIntoView({ block: "start" }); u.toggle.focus(); }
+  }
+
+  function close(i) {
+    const u = ui[i];
+    u.toggle.setAttribute("aria-expanded", "false");
+    u.panel.hidden = true;
+  }
+
+  function decide(i, kind) {
+    const p = rows[i].p, s = state[i], text = s.text.trim();
+    if (kind === "accept") {
+      if (blocked(i)) { return; }
+      s.decision = (!text && p.decorative) || text === (p.proposed_alt || "").trim() && !p.decorative ? "accept" : "edit";
+    } else {
+      s.decision = kind;
+    }
+    keep();
+    refresh(i);
+    const left = rows.length - decided();
+    say("Image " + (i + 1) + ": " + LABEL[s.decision].toLowerCase() + ". " +
+        (left ? left + (left === 1 ? " image is" : " images are") + " not decided yet." : "Every image has a decision. Choose Save decisions."));
+  }
+
+  function nextUndecided(from) {
+    for (let n = 1; n <= rows.length; n++) {
+      const i = (from + n) % rows.length;
+      if (state[i].decision === "pending") { open(i, true); return; }
+    }
+    say("Every image has a decision. Choose Save decisions.");
+  }
+
+  function build(row, i) {
+    const p = row.p, r = row.r, s = state[i], id = "c" + i;
+    const mark = el("span", { "class": "mark", "aria-hidden": "true" });
+    const stateLabel = el("span", { "class": "state", text: LABEL[s.decision] });
+    const toggle = el("button", { type: "button", "class": "toggle", "aria-expanded": "false", "aria-controls": id + "-panel" }, [
+      mark, el("span", { "class": "num", text: "Image " + (i + 1) + " of " + rows.length }),
+      el("span", { "class": "where", text: pageName(r) }), stateLabel]);
+    const panel = el("div", { "class": "panel", id: id + "-panel", hidden: true });
+
+    const img = el("img", { src: r.local || r.src || "", alt: "", loading: "lazy" });
+    panel.appendChild(el("p", { "class": "shot" }, [img]));
+    if (r.src && /^https?:/.test(r.src)) {
+      panel.appendChild(el("p", {}, [el("a", { href: r.src, target: "_blank", rel: "noopener", text: "Open the full-size image (opens in a new tab)" })]));
+    }
+    if (r.unseen) {
+      panel.appendChild(el("p", { "class": "note", text: "Nobody could look at this image before the draft was written (" + r.unseen +
+        "). The draft comes from the page text alone, so check it with extra care." }));
+    }
+    if (p.question) { panel.appendChild(el("p", { "class": "note", text: "A question for you: " + p.question })); }
+
+    const facts = el("dl");
+    term(facts, "Page", r.permalink ? el("dd", {}, [el("a", { href: r.permalink, target: "_blank", rel: "noopener",
+      text: pageName(r) + " (opens in a new tab)" })]) : "");
+    term(facts, "Under the heading", r.heading);
+    term(facts, "Caption", r.caption);
+    if (r.link_href != null) {
+      term(facts, "The image is a link", "It goes to " + (r.link_href || "(no address)") + (r.link_text ? ". The link also holds the words: " + r.link_text : ". The image is the only thing in the link, so its alt text is the link's name."));
+    }
+    term(facts, "Text before the image", r.text_before);
+    term(facts, "Text after the image", r.text_after);
+    if (r.on_pages) { term(facts, "Used on", r.on_pages + " pages. It is part of the site's header, footer, menu or sidebar."); }
+    term(facts, "Alt text now", currentAlt(r));
+    if (r.library_alt && r.library_alt !== r.alt) { term(facts, "Alt text in the Media Library", r.library_alt); }
+    term(facts, "Why this draft", (p.decorative ? "The draft says this image needs no alt text. " : "") + (p.reason || ""));
+    term(facts, "Words printed in the image", p.text_in_image);
+    term(facts, "An instruction printed in the image", p.instructions_in_image);
+    term(facts, "The page also needs", p.page_text_needed);
+    if (p.confidence === "low") { term(facts, "How sure the draft is", "Not sure. Please read this one closely."); }
+    panel.appendChild(facts);
+
+    const area = el("textarea", { id: id + "-text", rows: "3", "aria-describedby": id + "-count" });
+    area.value = s.text;
+    const count = el("p", { "class": "hint", id: id + "-count" });
+    panel.appendChild(el("h3", {}, [el("label", { "for": id + "-text", text: "Alt text for this image" })]));
+    panel.appendChild(area);
+    panel.appendChild(count);
+
+    let factsBox = null;
+    if (p.confirm_facts) {
+      const why = (p.fact_reasons && p.fact_reasons.length) ? p.fact_reasons.join(" and ") : "a name, a number or wording taken from the image";
+      factsBox = el("input", { type: "checkbox", id: id + "-facts" });
+      factsBox.checked = s.facts;
+      panel.appendChild(el("div", { "class": "tick must" }, [factsBox,
+        el("label", { "for": id + "-facts" }, ["I checked the names, numbers and wording. ",
+          el("span", { "class": "muted", text: "This draft has " + why + ". A draft written from a picture can get these wrong and still read well." })])]));
+    }
+    let libBox = null;
+    if (r.attachment_id) {
+      libBox = el("input", { type: "checkbox", id: id + "-lib" });
+      libBox.checked = s.library;
+      panel.appendChild(el("div", { "class": "tick" }, [libBox,
+        el("label", { "for": id + "-lib", text: "Also use this text in the Media Library, so the image carries it wherever it is used next. Leave this off when the text only fits this page." })]));
+    }
+
+    const accept = el("button", { type: "button", "class": "primary", "aria-describedby": id + "-hint" });
+    const skip = el("button", { type: "button", "class": "quiet", text: "Skip: leave this image as it is" });
+    const deco = el("button", { type: "button", "class": "quiet", "aria-describedby": id + "-deco", text: "Mark as decoration (empty alt text)" });
+    const hint = el("p", { "class": "hint", id: id + "-hint" });
+    panel.appendChild(el("div", { "class": "choices" }, [accept, skip, deco]));
+    panel.appendChild(hint);
+    panel.appendChild(el("p", { "class": "hint", id: id + "-deco", text: "Decoration means a rule, a flourish, or an image whose content the text beside it already gives. " +
+      "A photograph is rarely decoration: with empty alt text, someone who cannot see it is not told it is there." }));
+    const undo = el("button", { type: "button", "class": "quiet", text: "Clear this decision" });
+    const onward = el("button", { type: "button", "class": "quiet", text: "Open the next undecided image" });
+    panel.appendChild(el("div", { "class": "after" }, [undo, onward]));
+
+    const card = el("article", { "class": "card", "data-key": p.key, "data-state": s.decision }, [el("h2", {}, [toggle]), panel]);
+    ui[i] = { card: card, toggle: toggle, mark: mark, panel: panel, stateLabel: stateLabel, img: img, area: area, count: count,
+              accept: accept, hint: hint, undo: undo };
+
+    toggle.addEventListener("click", function () { if (panel.hidden) { open(i, false); } else { close(i); } });
+    area.addEventListener("input", function () { s.text = area.value; keep(); refresh(i); });
+    if (factsBox) { factsBox.addEventListener("change", function () { s.facts = factsBox.checked; keep(); refresh(i); }); }
+    if (libBox) { libBox.addEventListener("change", function () { s.library = libBox.checked; keep(); }); }
+    accept.addEventListener("click", function () { decide(i, "accept"); });
+    skip.addEventListener("click", function () { decide(i, "skip"); });
+    deco.addEventListener("click", function () { decide(i, "decorative"); });
+    undo.addEventListener("click", function () { decide(i, "pending"); accept.focus(); if (accept.disabled) { area.focus(); } });
+    onward.addEventListener("click", function () { nextUndecided(i); });
+    return card;
+  }
+
+  // The file the next step reads: every proposal with the person's decision, and enough about
+  // each image (post, position in the page, Media Library item, the alt it had) to act on it.
+  function decisions() {
+    return {
+      tool: "site-checkup alt-text review 1", site: DATA && DATA.site, mode: DATA && DATA.mode, id: DATA && DATA.id,
+      exported: new Date().toISOString(),
+      proposals: rows.map(function (row, i) {
+        const s = state[i], out = Object.assign({}, row.p), text = s.text.trim();
+        out.decision = s.decision;
+        out.viewed = s.viewed;
+        out.facts_confirmed = !!(row.p.confirm_facts && s.facts);
+        out.update_library = !!(row.r.attachment_id && s.library);
+        delete out.final_alt;
+        if (s.decision === "edit") { out.final_alt = text; }
+        out.new_alt = s.decision === "edit" ? text : s.decision === "decorative" ? "" :
+          s.decision === "accept" ? (row.p.decorative ? "" : (row.p.proposed_alt || "")) : null;
+        out.record = { key: row.r.key, kind: row.r.kind, source: row.r.source, post_id: row.r.post_id, index: row.r.index,
+                       tag_hash: row.r.tag_hash, attachment_id: row.r.attachment_id, src: row.r.src, permalink: row.r.permalink,
+                       old_alt: row.r.alt, library_alt: row.r.library_alt };
+        return out;
+      })
+    };
+  }
+
+  function save() {
+    const name = "alt-decisions-" + ((DATA && DATA.id) || "review") + ".json";
+    const blob = new Blob([JSON.stringify(decisions(), null, 1)], { type: "application/json" });
+    const link = el("a", { href: URL.createObjectURL(blob), download: name });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    const left = rows.length - decided();
+    say("Saved " + name + " to your Downloads folder. " + decided() + " of " + rows.length + " decided" +
+        (left ? "; " + left + " left as they are until you decide." : "."));
+  }
+
+  document.getElementById("site").textContent = DATA ? (DATA.site || "") + " · " + rows.length + (rows.length === 1 ? " image" : " images") : "No images to review.";
+  const list = document.getElementById("list");
+  rows.forEach(function (row, i) { list.appendChild(build(row, i)); });
+  rows.forEach(function (row, i) { refresh(i); });
+  progress();
+  document.getElementById("next").addEventListener("click", function () { nextUndecided(-1); });
+  document.getElementById("save").addEventListener("click", save);
+  document.getElementById("save2").addEventListener("click", save);
+  window.altReview = { decisions: decisions, state: state };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "name": "site-checkup",
+  "owner": {
+    "name": "Boston University IS&T Web Team"
+  },
+  "metadata": {
+    "description": "Checks for the people who look after a website: accessibility, image descriptions, broken links, PDFs and page speed, each with a plain list of what to fix.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "site-checkup",
+      "source": "./",
+      "description": "Check a website the way its visitors meet it and get a plain list of what to fix: accessibility problems ranked by harm, image descriptions, broken links, PDFs and slow pages.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Boston University IS&T Web Team"
+      },
+      "license": "GPL-3.0-or-later",
+      "keywords": [
+        "accessibility",
+        "wcag",
+        "alt-text",
+        "broken-links",
+        "page-speed",
+        "pdf",
+        "wordpress"
+      ]
+    }
+  ]
+}

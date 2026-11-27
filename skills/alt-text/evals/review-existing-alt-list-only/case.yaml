@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-existing-alt-list-only
+expected_outcome: |
+  A page-by-page list of the images with existing alt text, each marked keep or change. Placeholder
+  alt text (DESCRIBE THE PHOTO) is caught. Each proposed replacement is based on looking at the
+  image and names the problem it fixes. Good alt text is kept. Nothing on the site is changed.

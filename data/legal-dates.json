@@ -1,0 +1,41 @@
+{
+  "about": "Dates United States web accessibility rules take effect, each with the document it was read from. Skills quote dates from this file and nowhere else, so one edit updates all of them. Dates can change again: both entries below are interim final rules that already moved the dates once. Check the source before repeating a date to someone who will act on it.",
+  "checked": "2026-11-27",
+  "checked_how": "Read from the Federal Register's published text of each document. The Federal Register was searched for later rules touching the same sections through the checked date. The eCFR and court dockets were not checked.",
+  "rules": [
+    {
+      "id": "ada-title-ii-web",
+      "name": "ADA Title II web and mobile app rule (US Department of Justice)",
+      "regulation": "28 CFR 35.200",
+      "applies_to": "State and local governments in the United States, which includes public schools, community colleges and public universities.",
+      "standard": "WCAG 2.1 Level AA",
+      "dates": [
+        {"who": "Governments serving a population of 50,000 or more", "comply_by": "2027-04-26", "was": "2026-04-24"},
+        {"who": "Governments serving a population under 50,000, and special district governments", "comply_by": "2028-04-26", "was": "2027-04-26"}
+      ],
+      "source": {
+        "citation": "91 FR 20902, FR Doc. 2026-07663, interim final rule published April 20, 2026",
+        "url": "https://www.federalregister.gov/documents/full_text/text/2026/04/20/2026-07663.txt",
+        "quote": "The compliance date for State and local government entities with a total population of 50,000 or more is extended from April 24, 2026, to April 26, 2027. The compliance date for public entities with a total population of less than 50,000, or any special district government, is extended from April 26, 2027, to April 26, 2028."
+      },
+      "note": "The Americans with Disabilities Act already required accessible services before this rule and still does. The rule sets a technical standard and a date by which it must be met."
+    },
+    {
+      "id": "section-504-hhs-web",
+      "name": "Section 504 web and mobile app rule (US Department of Health and Human Services)",
+      "regulation": "45 CFR 84.84",
+      "applies_to": "Organizations that receive funding from HHS, public or private. That includes many hospitals, clinics, and colleges and universities with HHS grants.",
+      "standard": "WCAG 2.1 Level AA",
+      "dates": [
+        {"who": "Recipients with 15 or more employees", "comply_by": "2027-05-11", "was": "2026-05-11"},
+        {"who": "Recipients with fewer than 15 employees", "comply_by": "2028-05-10", "was": "2027-05-10"}
+      ],
+      "source": {
+        "citation": "91 FR 25496, FR Doc. 2026-09266, interim final rule published May 11, 2026, effective May 7, 2026",
+        "url": "https://www.federalregister.gov/documents/full_text/text/2026/05/11/2026-09266.txt",
+        "quote": "The compliance date for recipients with fifteen (15) or more employees is extended from May 11, 2026, to May 11, 2027. The compliance date for recipients with fewer than fifteen (15) employees is extended from May 10, 2027, to May 10, 2028."
+      },
+      "note": "Section 504's other duties did not move. An organization that receives federal money has had to give people with disabilities equal access since 1973."
+    }
+  ]
+}

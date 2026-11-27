@@ -1,0 +1,15 @@
+{
+  "fixture": "fixture-broken.html",
+  "comment": "Run `page_check.py page` on the fixture. Pass: every id below appears as the `rule` of at least one entry in `items`. tests/test-page-check.sh runs this.",
+  "axeVersion": "4.14.1",
+  "mustFire": {
+    "violations": ["button-name", "color-contrast", "document-title", "html-has-lang", "image-alt", "label", "link-name"],
+    "bestPractice": ["heading-order", "landmark-one-main", "region"]
+  },
+  "notes": [
+    "The three good-practice rules have no WCAG success criterion. Their `standard` reads \"Good practice\", and a report must not give them one.",
+    "document-title, html-has-lang, landmark-one-main and region are page structure a theme provides, so they arrive in `web_team`.",
+    "duplicate-id is not expected: axe-core 4 no longer has that rule.",
+    "The rule set can shift between axe-core versions. After replacing lib/third-party/axe.min.js, run the test and update this file."
+  ]
+}

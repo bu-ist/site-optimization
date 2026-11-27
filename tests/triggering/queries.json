@@ -1,0 +1,60 @@
+{
+  "about": "Requests a site editor might type, each with the one skill that should answer it (or null for none of them). Run with tools/run-trigger-eval.py. A request that could fairly go to two skills lists both under \"accept\".",
+  "queries": [
+    {"q": "Can you check my site? https://www.example.edu/chemistry/", "expect": "site-checkup"},
+    {"q": "Is my department's website accessible? It's www.example.edu/history", "expect": "site-checkup"},
+    {"q": "We launch next week. What should I fix on https://www.example.edu/newsite/ before then?", "expect": "site-checkup"},
+    {"q": "audit my whole website for accessibility problems: https://www.example.org/", "expect": "site-checkup"},
+    {"q": "My boss wants a report on the state of our site. Where do I even start? www.example.edu/dean", "expect": "site-checkup"},
+    {"q": "I look after the site for our lab and nobody has reviewed it in years. Can you look it over? https://www.example.edu/lab/", "expect": "site-checkup"},
+
+    {"q": "Check this page for accessibility: https://www.example.edu/chemistry/people/", "expect": "page-check"},
+    {"q": "Siteimprove says my About page has 4 issues but I don't understand them. https://www.example.edu/history/about/", "expect": "page-check"},
+    {"q": "I'm about to publish this draft. Can you look at it first? <h3>Office hours</h3><p><b>Monday</b><br>9-5</p><p>Click <a href=\"/form\">here</a> to sign up</p>", "expect": "page-check"},
+    {"q": "Is this table OK for screen readers? <table><tr><td>Course</td><td>Time</td></tr><tr><td>CH101</td><td>9am</td></tr></table>", "expect": "page-check"},
+    {"q": "Give me accessible HTML for an accordion I can paste into WordPress", "expect": "page-check"},
+    {"q": "WAVE shows a red icon about a heading on our contact page, what does it mean? https://www.example.edu/dean/contact/", "expect": "page-check"},
+
+    {"q": "A bunch of our images have no alt text. Can you write it? https://www.example.edu/chemistry/", "expect": "alt-text"},
+    {"q": "I need image descriptions for the photos on our news page https://www.example.edu/history/news/", "expect": "alt-text"},
+    {"q": "The accessibility checker says 'image missing a text alternative' on 30 pages. Help.", "expect": "alt-text", "accept": ["alt-text", "site-checkup"]},
+    {"q": "Our alt tags are things like IMG_2041.jpg. Can you fix them up for the site www.example.edu/lab?", "expect": "alt-text"},
+    {"q": "Can you review the alt text we already have and tell me if it's any good? https://www.example.edu/dean/", "expect": "alt-text"},
+    {"q": "How do I describe a chart for someone using a screen reader? It's on https://www.example.edu/lab/results/", "expect": "alt-text"},
+
+    {"q": "Find the broken links on https://www.example.edu/chemistry/", "expect": "broken-links"},
+    {"q": "Someone emailed to say a link on our site goes to a 404. Can you check all of them? www.example.edu/history", "expect": "broken-links"},
+    {"q": "We just redesigned. I want a link check before we tell people. https://www.example.org/", "expect": "broken-links"},
+    {"q": "I have a bad-links.csv from another crawler with 400 rows. Which of these are really broken?", "expect": "broken-links"},
+    {"q": "I fixed the links you found yesterday. Can you run the link report again for www.example.edu/dean?", "expect": "broken-links"},
+    {"q": "Are there any dead links or missing images on our site? https://www.example.edu/lab/", "expect": "broken-links"},
+
+    {"q": "Our home page takes forever to load on my phone. https://www.example.edu/chemistry/", "expect": "page-speed"},
+    {"q": "Why is this page so slow? https://www.example.edu/history/gallery/", "expect": "page-speed"},
+    {"q": "Which images on my site should I shrink? www.example.edu/lab", "expect": "page-speed"},
+    {"q": "Someone mentioned our Core Web Vitals are bad. What does that mean for https://www.example.org/ ?", "expect": "page-speed"},
+    {"q": "Is the video banner on our landing page slowing it down? https://www.example.edu/dean/", "expect": "page-speed"},
+    {"q": "What's the LCP on https://www.example.edu/newsite/ and can I improve it?", "expect": "page-speed"},
+
+    {"q": "Is this PDF accessible? https://www.example.edu/chemistry/files/handbook.pdf", "expect": "pdf-check"},
+    {"q": "We have about 40 PDFs on our forms page. Which are the worst? https://www.example.edu/dean/forms/", "expect": "pdf-check"},
+    {"q": "Acrobat's accessibility checker says my PDF isn't tagged. What do I do?", "expect": "pdf-check"},
+    {"q": "Can you turn this PDF flyer into a page on our WordPress site? ~/Documents/open-house.pdf", "expect": "pdf-check"},
+    {"q": "Do the Word documents and PDFs people download from our site need to be accessible too, and how do I check mine?", "expect": "pdf-check", "accept": ["pdf-check", "accessibility-rules"]},
+    {"q": "The reading order in our annual report PDF is wrong when a screen reader reads it", "expect": "pdf-check"},
+
+    {"q": "When is the ADA deadline for our website? We're a public university.", "expect": "accessibility-rules"},
+    {"q": "I heard the accessibility deadline got pushed back. Is that true?", "expect": "accessibility-rules"},
+    {"q": "A vendor is offering an accessibility widget that makes us compliant with one line of code. Should we buy it?", "expect": "accessibility-rules"},
+    {"q": "What's the difference between WCAG 2.1 and 2.2 and which one do we have to follow?", "expect": "accessibility-rules"},
+    {"q": "The checker shows zero errors. Can I tell my dean we're ADA compliant?", "expect": "accessibility-rules"},
+    {"q": "What do I tell our lawyer about what the web accessibility rules require of a hospital that gets federal money?", "expect": "accessibility-rules"},
+
+    {"q": "Write a welcome paragraph for our department home page.", "expect": null},
+    {"q": "How do I add a new user to my WordPress site?", "expect": null},
+    {"q": "What's a good color for our event poster?", "expect": null},
+    {"q": "Fix the PHP warning in my theme's functions.php", "expect": null},
+    {"q": "Summarize this meeting transcript for me.", "expect": null},
+    {"q": "How do I set up a redirect from our old address to the new one?", "expect": null}
+  ]
+}
