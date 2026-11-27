@@ -15,17 +15,21 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.9", "3.13"]
-        exclude:
-          - os: macos-latest
+        python: ["3.13"]
+        include:
+          # The oldest Python the tools support. setup-python has no 3.9 build for the newest
+          # Ubuntu image, so that job names an image that has one.
+          - os: ubuntu-24.04
+            python: "3.9"
+          - os: windows-latest
             python: "3.9"
     env:
       PYTHON: python
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       # The hosted Linux runner does not let Chrome start its own sandbox.

@@ -75,7 +75,7 @@ out="$("$PY" -I "$ALT" build-apply "$TMP/inv-shared.json" "$TMP/props-single.jso
 has   "$out" "untick 'also update the library' on p1-i1" "one approved record asking for the write is enough to refuse, with no second alt to clash"
 hasnt "$out" "p1-i2" "the refusal lists only the record that asked"
 out="$("$PY" -I "$ALT" build-apply "$TMP/inv-shared.json" "$TMP/props-fixed.json" -o "$TMP/shared.php" 2>&1)" || { echo "  FAIL build-apply refused after the library write was unticked: $out"; fail=1; }
-has   "$out" "wrote $TMP/shared.php" "unticking the library write on the shared id builds"
+grep -qE '^wrote .*shared\.php' <<<"$out" || { echo "  FAIL unticking the library write on the shared id builds"; fail=1; }
 
 # --- what build-apply will not take ----------------------------------------------------------
 out="$("$PY" -I "$ALT" build-apply "$TMP/inv-run.json" "$TMP/props-unconfirmed.json" -o "$TMP/no.php" 2>&1)" && { echo "  FAIL build-apply accepted a name nobody confirmed"; fail=1; }

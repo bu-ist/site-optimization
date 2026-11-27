@@ -6,7 +6,10 @@ set -uo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ALT="$DIR/../skills/alt-text/scripts/alt.py"
 PY="${PYTHON:-python3}"
-PAGE="$DIR/fixtures/alt-text/read-through.html"
+# Under Git Bash on Windows a path inside a larger argument is not converted for Python, so
+# the fixture paths are given in the form Windows programs read.
+native() { cygpath -m "$1" 2>/dev/null || printf '%s' "$1"; }
+PAGE="$(native "$DIR/fixtures/alt-text/read-through.html")"
 URL="https://example.edu/research/"
 fail=0
 [ -f "$ALT" ] && [ -f "$PAGE" ] || { echo "  FAIL alt.py or its fixture is missing"; exit 1; }
@@ -65,7 +68,7 @@ has   "$out" '1 page, 4 fix, 3 check, 2 info' "the run counts every flag once an
 # Images whose markup was copied from one another carry the same wp-image-N class. That id then
 # names none of them, so a proposal is matched by its file, and an image with no match keeps the
 # alt the page serves instead of taking a neighbor's proposal.
-SHARED="$DIR/fixtures/alt-text/read-through-shared-class.html"
+SHARED="$(native "$DIR/fixtures/alt-text/read-through-shared-class.html")"
 [ -f "$SHARED" ] || { echo "  FAIL the shared-class fixture is missing"; exit 1; }
 "$PY" -I - "$TMP" "$URL" <<'PY'
 import json, sys

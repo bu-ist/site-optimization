@@ -220,11 +220,13 @@ check(len(samples) > 500 and not s["fix_first"] and not s["worth_fixing"] and no
 # ------------------------------------------------------------------ no browser on the computer
 
 real = browser.find_chrome()
-saved = (os.environ.get("SITE_CHECKUP_CHROME"), browser.MAC_APPS, browser.LINUX_NAMES)
+saved = (os.environ.get("SITE_CHECKUP_CHROME"), browser.MAC_APPS, browser.LINUX_NAMES, browser.WINDOWS_TAILS,
+         browser.shutil.which)
 os.environ["SITE_CHECKUP_CHROME"] = os.path.join(tempfile.gettempdir(), "no-such-browser-for-this-test")
-browser.MAC_APPS, browser.LINUX_NAMES = [], []
+browser.MAC_APPS, browser.LINUX_NAMES, browser.WINDOWS_TAILS = [], [], []
+browser.shutil.which = lambda name, *a, **k: None
 try:
-    if check(browser.find_chrome() is None or browser.WINDOWS, "the test could not hide the installed browser"):
+    if check(browser.find_chrome() is None, "the test could not hide the installed browser"):
         r = content.check_draft(read(FIX, "classic-defects.html"))
         dr = r["draft"]
         check(dr["browser"] is False and dr["scripts_run"] is False, "with no browser the result should say the browser pass did not run")
@@ -243,7 +245,8 @@ try:
         check(all(i.get("found_by") == "markup" and i.get("line") for i in r["items"]), "markup items lack found_by or line")
         check(r["manual_checks"] and r["limits"], "the manual checks and the limits sentence are missing")
 finally:
-    browser.MAC_APPS, browser.LINUX_NAMES = saved[1], saved[2]
+    browser.MAC_APPS, browser.LINUX_NAMES, browser.WINDOWS_TAILS = saved[1], saved[2], saved[3]
+    browser.shutil.which = saved[4]
     if saved[0] is None:
         os.environ.pop("SITE_CHECKUP_CHROME", None)
     else:

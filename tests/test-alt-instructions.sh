@@ -8,10 +8,13 @@ set -uo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ALT="$DIR/../skills/alt-text/scripts/alt.py"
 PY="${PYTHON:-python3}"
-PAGE="$DIR/fixtures/alt-text/instructions.html"
+# Under Git Bash on Windows a path inside a larger argument is not converted for Python, so
+# the fixture paths are given in the form Windows programs read.
+native() { cygpath -m "$1" 2>/dev/null || printf '%s' "$1"; }
+PAGE="$(native "$DIR/fixtures/alt-text/instructions.html")"
 URL="https://example.edu/events/"
 fail=0
-[ -f "$ALT" ] && [ -f "$PAGE" ] || { echo "  FAIL alt.py or its fixture is missing"; exit 1; }
+[ -f "$ALT" ] && [ -f "$DIR/fixtures/alt-text/instructions.html" ] || { echo "  FAIL alt.py or its fixture is missing"; exit 1; }
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 # A changed copy of alt.py runs from its own folder, with the shared library linked beside it
