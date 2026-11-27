@@ -100,7 +100,7 @@ def main():
     ap.add_argument("--model", default="sonnet")
     ap.add_argument("--keep", help="leave the working folder and the transcript here")
     args = ap.parse_args()
-    tmp = tempfile.mkdtemp(prefix="site-checkup-e2e-")
+    tmp = tempfile.mkdtemp(prefix="site-optimization-e2e-")
     work = os.path.join(tmp, "work")
     os.makedirs(work)
     site = fixture_site.build(os.path.join(tmp, "site"))

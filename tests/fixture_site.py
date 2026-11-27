@@ -223,9 +223,9 @@ def serve(root):
     The pages embed a video from a real host on purpose. While the site is served, any browser
     started from this process sends everything that is not a loopback address to a closed
     port, so no test request leaves this computer."""
-    flags = os.environ.get("SITE_CHECKUP_CHROME_FLAGS", "")
+    flags = os.environ.get("SITE_OPTIMIZATION_CHROME_FLAGS", "")
     if OFFLINE_FLAG not in flags:
-        os.environ["SITE_CHECKUP_CHROME_FLAGS"] = (flags + " " + OFFLINE_FLAG).strip()
+        os.environ["SITE_OPTIMIZATION_CHROME_FLAGS"] = (flags + " " + OFFLINE_FLAG).strip()
     _Quiet.requests = []
     handler = functools.partial(_Quiet, directory=root)
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)

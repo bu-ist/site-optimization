@@ -38,7 +38,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/alt.py" <command> ...
 ```
 
 On Windows use `python` or `py -3` in place of `python3`. Each run keeps its files in one
-folder, `Documents/site-checkup/alt-text/<site>-<date>/`, unless `--out` names another. The
+folder, `Documents/site-optimization/alt-text/<site>-<date>/`, unless `--out` names another. The
 examples below call that folder `RUN`.
 
 The script waits a second between requests and follows the site's robots.txt. Use

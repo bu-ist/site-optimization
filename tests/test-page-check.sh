@@ -19,7 +19,7 @@
 set -uo pipefail
 # Keep every request on this computer: the test pages embed things from real hosts on purpose,
 # and anything that is not a loopback address is sent to a closed port.
-export SITE_CHECKUP_CHROME_FLAGS="${SITE_CHECKUP_CHROME_FLAGS:-} --proxy-server=http://127.0.0.1:9"
+export SITE_OPTIMIZATION_CHROME_FLAGS="${SITE_OPTIMIZATION_CHROME_FLAGS:-} --proxy-server=http://127.0.0.1:9"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
 [ -f "$ROOT/lib/sclib/content.py" ] || { echo "  FAIL lib/sclib/content.py missing"; exit 1; }
@@ -220,9 +220,9 @@ check(len(samples) > 500 and not s["fix_first"] and not s["worth_fixing"] and no
 # ------------------------------------------------------------------ no browser on the computer
 
 real = browser.find_chrome()
-saved = (os.environ.get("SITE_CHECKUP_CHROME"), browser.MAC_APPS, browser.LINUX_NAMES, browser.WINDOWS_TAILS,
+saved = (os.environ.get("SITE_OPTIMIZATION_CHROME"), browser.MAC_APPS, browser.LINUX_NAMES, browser.WINDOWS_TAILS,
          browser.shutil.which)
-os.environ["SITE_CHECKUP_CHROME"] = os.path.join(tempfile.gettempdir(), "no-such-browser-for-this-test")
+os.environ["SITE_OPTIMIZATION_CHROME"] = os.path.join(tempfile.gettempdir(), "no-such-browser-for-this-test")
 browser.MAC_APPS, browser.LINUX_NAMES, browser.WINDOWS_TAILS = [], [], []
 browser.shutil.which = lambda name, *a, **k: None
 try:
@@ -248,9 +248,9 @@ finally:
     browser.MAC_APPS, browser.LINUX_NAMES, browser.WINDOWS_TAILS = saved[1], saved[2], saved[3]
     browser.shutil.which = saved[4]
     if saved[0] is None:
-        os.environ.pop("SITE_CHECKUP_CHROME", None)
+        os.environ.pop("SITE_OPTIMIZATION_CHROME", None)
     else:
-        os.environ["SITE_CHECKUP_CHROME"] = saved[0]
+        os.environ["SITE_OPTIMIZATION_CHROME"] = saved[0]
 
 # ------------------------------------------------------------------ SKILL.md and its files
 

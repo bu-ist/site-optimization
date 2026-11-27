@@ -1,5 +1,5 @@
 {
-  "name": "site-checkup",
+  "name": "site-optimization",
   "owner": {
     "name": "Boston University IS&T Web Team"
   },
@@ -9,7 +9,7 @@
   },
   "plugins": [
     {
-      "name": "site-checkup",
+      "name": "site-optimization",
       "source": "./",
       "description": "Check a website the way its visitors meet it and get a plain list of what to fix: accessibility problems ranked by harm, image descriptions, broken links, PDFs and slow pages.",
       "version": "0.1.0",

@@ -33,7 +33,7 @@ The check only reads. It does not sign in, fill in a form, or change anything on
 
 ## What you get
 
-A folder in your Documents folder, `site-checkup/checkups/<site>-<date>/`, with four files:
+A folder in your Documents folder, `site-optimization/checkups/<site>-<date>/`, with four files:
 
 | File | What it is |
 |---|---|

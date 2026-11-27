@@ -1,4 +1,4 @@
-"""Shared code for the site-checkup skills.
+"""Shared code for the site-optimization skills.
 
 Python 3.9+ standard library only. The one outside requirement is a Chromium browser the
 person already has (Google Chrome, Microsoft Edge or Chromium), used headless by chrome.py.
@@ -19,9 +19,9 @@ DATA = os.path.join(ROOT, "data")
 
 # What every request and page load says about itself. A site owner who sees this in their
 # logs can find out what it is.
-AGENT_TOKEN = "site-checkup/%s (+%s)" % (VERSION, PROJECT_URL)
+AGENT_TOKEN = "site-optimization/%s (+%s)" % (VERSION, PROJECT_URL)
 
 
 def default_out(kind):
-    """~/Documents/site-checkup/<kind>, the one place reports are written unless told otherwise."""
-    return os.path.join(os.path.expanduser("~"), "Documents", "site-checkup", kind)
+    """~/Documents/site-optimization/<kind>, the one place reports are written unless told otherwise."""
+    return os.path.join(os.path.expanduser("~"), "Documents", "site-optimization", kind)

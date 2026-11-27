@@ -43,24 +43,24 @@ commands. Do not run an install yourself.
 macOS and Linux:
 
 ```
-python3 -m venv "$HOME/site-checkup-pdf-tools"
-"$HOME/site-checkup-pdf-tools/bin/python" -m pip install pikepdf pymupdf "pdfplumber>=0.10"
+python3 -m venv "$HOME/site-optimization-pdf-tools"
+"$HOME/site-optimization-pdf-tools/bin/python" -m pip install pikepdf pymupdf "pdfplumber>=0.10"
 ```
 
 Windows (Command Prompt):
 
 ```
-py -3 -m venv "%USERPROFILE%\site-checkup-pdf-tools"
-"%USERPROFILE%\site-checkup-pdf-tools\Scripts\python.exe" -m pip install pikepdf pymupdf "pdfplumber>=0.10"
+py -3 -m venv "%USERPROFILE%\site-optimization-pdf-tools"
+"%USERPROFILE%\site-optimization-pdf-tools\Scripts\python.exe" -m pip install pikepdf pymupdf "pdfplumber>=0.10"
 ```
 
 Then run every advanced script with that environment's Python instead of `python3`:
 
 ```
-"$HOME/site-checkup-pdf-tools/bin/python" "${CLAUDE_SKILL_DIR}/scripts/advanced/pdf_a11y_check.py" "/path/to/handbook.pdf"
+"$HOME/site-optimization-pdf-tools/bin/python" "${CLAUDE_SKILL_DIR}/scripts/advanced/pdf_a11y_check.py" "/path/to/handbook.pdf"
 ```
 
-On Windows the interpreter is `"%USERPROFILE%\site-checkup-pdf-tools\Scripts\python.exe"`.
+On Windows the interpreter is `"%USERPROFILE%\site-optimization-pdf-tools\Scripts\python.exe"`.
 
 A script run without its packages stops with one sentence naming the ones to install. The
 packages set their own minimum Python version, which may be newer than the 3.9 the rest of

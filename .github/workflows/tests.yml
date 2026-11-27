@@ -35,7 +35,7 @@ jobs:
       # The hosted Linux runner does not let Chrome start its own sandbox.
       - name: Let Chrome start on the Linux runner
         if: runner.os == 'Linux'
-        run: echo "SITE_CHECKUP_CHROME_FLAGS=--no-sandbox" >> "$GITHUB_ENV"
+        run: echo "SITE_OPTIMIZATION_CHROME_FLAGS=--no-sandbox" >> "$GITHUB_ENV"
       - name: Is this computer ready?
         shell: bash
         run: python skills/site-checkup/scripts/checkup.py doctor

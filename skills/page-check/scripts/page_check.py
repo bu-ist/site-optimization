@@ -20,7 +20,7 @@ for lib in (os.path.join(HERE, "lib"), os.path.join(HERE, "..", "..", "..", "lib
         sys.path.insert(0, os.path.abspath(lib))
         break
 else:
-    sys.exit("The shared library folder (lib/sclib) is missing. Reinstall the site-checkup plugin.")
+    sys.exit("The shared library folder (lib/sclib) is missing. Reinstall the site-optimization plugin.")
 
 from sclib import checkup, content  # noqa: E402
 

@@ -28,7 +28,7 @@ For someone with WP-CLI on the server (see references/developer-wp-cli.md):
 INV is inventory JSON from `inventory`, or from alt-inventory.php after `parse`. PROPOSALS and
 DECISIONS are the same file: drafted alt text, with a person's decision on each once reviewed.
 Files a command writes go beside the inventory unless told otherwise, and `inventory` writes
-to Documents/site-checkup/alt-text/<site>-<date>/ unless --out names a folder.
+to Documents/site-optimization/alt-text/<site>-<date>/ unless --out names a folder.
 
 Commands that read a site take --delay (seconds between requests, default 1), --ignore-robots
 (for the person's own site), and for local development sites --insecure (accept a self-signed
@@ -63,7 +63,7 @@ for lib in (os.path.join(HERE, "lib"), os.path.join(HERE, "..", "..", "..", "lib
         sys.path.insert(0, os.path.abspath(lib))
         break
 else:
-    sys.exit("The shared library folder (lib/sclib) is missing. Reinstall the site-checkup plugin.")
+    sys.exit("The shared library folder (lib/sclib) is missing. Reinstall the site-optimization plugin.")
 
 import sclib  # noqa: E402
 from sclib import alt as altlib  # noqa: E402
@@ -484,7 +484,7 @@ def cmd_page(a):
             r["inventory_key"] = by_id.get(r["attachment_id"]) or by_stem.get(file_stem(r["src"]).lower())
             if not r["inventory_key"] and not in_mode(mode, r["alt_state"]):
                 r["outside_mode"] = mode
-    doc = {"tool": "site-checkup alt-text page 1", "site": a.url, "generated_gmt": now(), "records": recs,
+    doc = {"tool": "site-optimization alt-text page 1", "site": a.url, "generated_gmt": now(), "records": recs,
            "counts": {"images": len(recs), "in_html_comments": parser.commented}}
     if a.out:
         save(doc, a.out)
@@ -1286,7 +1286,7 @@ def cmd_inventory(a):
     build = rest_inventory if source == "rest" else pages_inventory
     recs, counts, unresolved, closed, note, wordpress = build(base if source == "rest" else site, urls, a, robots, want)
     counts["requests"] = REQUESTS
-    doc = {"tool": "site-checkup alt-text inventory 1", "version": sclib.VERSION, "site": base + "/", "generated_gmt": now(),
+    doc = {"tool": "site-optimization alt-text inventory 1", "version": sclib.VERSION, "site": base + "/", "generated_gmt": now(),
            "source": source, "options": {"mode": a.mode, "urls": urls or None}, "note": note,
            "unresolved_urls": unresolved, "closed_by_robots": closed, "records": recs, "counts": counts}
     save(doc, out_path)
@@ -1799,7 +1799,7 @@ def fix_list_html(inv, rows, team, draft, today):
              "Nothing here was changed on the site.</li>"
              "<li>Alt text is checked for whether it is right by people, not by tools. Automated checkers only see whether it exists.</li>"
              "<li>The workbook saved beside this page has the same entries in a table.</li>"
-             "<li>Made with %s %s.</li></ul></main></body></html>" % (_a(sclib.PROJECT_URL, "site-checkup"), sclib.VERSION))
+             "<li>Made with %s %s.</li></ul></main></body></html>" % (_a(sclib.PROJECT_URL, "site-optimization"), sclib.VERSION))
     return "\n".join(H)
 
 
@@ -1874,7 +1874,7 @@ def decisions_doc(inv, props, rows, draft):
             "viewed": bool(p.get("viewed")), "reason": p.get("reason") or "", "confidence": p.get("confidence") or "",
             "instructions_in_image": p.get("instructions_in_image") or "",
         })
-    return {"tool": "site-checkup alt-text decisions 1", "version": sclib.VERSION, "site": inv.get("site"),
+    return {"tool": "site-optimization alt-text decisions 1", "version": sclib.VERSION, "site": inv.get("site"),
             "inventory_generated_gmt": inv.get("generated_gmt"), "generated_gmt": now(), "draft": bool(draft),
             "mode": (props.get("mode") if isinstance(props, dict) else None) or (inv.get("options") or {}).get("mode"),
             "decisions": out}
@@ -2262,7 +2262,7 @@ def main():
         s = sub.add_parser(name, parents=[net], help="list the images with missing, empty or weak alt text")
         s.add_argument("site")
         s.add_argument("-o", "--out", help="a folder for this run's files, or a .json file for the inventory "
-                       "(default: Documents/site-checkup/alt-text/<site>-<date>/)")
+                       "(default: Documents/site-optimization/alt-text/<site>-<date>/)")
         s.add_argument("--mode", choices=("fill", "review", "all"), default="fill")
         s.add_argument("--source", choices=("auto", "rest", "pages"), default="rest" if name == "rest-inventory" else "auto",
                        help="rest: the public WordPress REST API; pages: the pages as a visitor gets them; auto: REST if the site has it")

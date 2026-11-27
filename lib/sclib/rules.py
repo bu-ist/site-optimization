@@ -151,7 +151,7 @@ def cmd_standard(args):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="rules.py", description="Print what the accessibility rules say, with sources.")
-    ap.add_argument("--version", action="version", version="site-checkup " + VERSION)
+    ap.add_argument("--version", action="version", version="site-optimization " + VERSION)
     sub = ap.add_subparsers(dest="cmd")
     d = sub.add_parser("dates", help="United States compliance dates, each with its source.")
     d.add_argument("--json", action="store_true", help="Print the data file as JSON.")

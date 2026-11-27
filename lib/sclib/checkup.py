@@ -270,7 +270,7 @@ def crawl(start, args, ctx, log):
             t0 = time.time()
             # --fresh adds a query string the site ignores, so a cache in front of the site
             # fetches the page again instead of serving a stored copy.
-            visit = url + ("&" if "?" in url else "?") + "site-checkup=" + run_id if args.fresh else url
+            visit = url + ("&" if "?" in url else "?") + "site-optimization=" + run_id if args.fresh else url
             rec = check_page(chrome, url, ctx, axe, first, overflow, visit=visit)
             records.append(rec)
             log("[%d] %s %s%s" % (len(records), web.page_label(url, start), rec.get("status") or "",
@@ -850,7 +850,7 @@ def report_html(ctx, site, items, records, pdfs, summary):
                                     "was" if c["dropped"] == 1 else "were"))
     H.append("<li>The workbook saved beside this report lists every item page by page. The WAVE link on each "
              "row opens that page in WebAIM's WAVE checker, which marks the problems on the page itself.</li>")
-    H.append("<li>Made with %s %s.</li>" % (_a(PROJECT_URL, "site-checkup"), VERSION))
+    H.append("<li>Made with %s %s.</li>" % (_a(PROJECT_URL, "site-optimization"), VERSION))
     H.append("</ul></main></body></html>")
     return "\n".join(H)
 
@@ -924,7 +924,7 @@ def findings_json(ctx, site, items, records, pdfs, summary):
                 "where_to_edit": edit_hint(g), "example_pages": g["pages"][:5]}
     keep = ("page", "check", "title", "bucket", "required", "standard", "harm", "where", "kind", "text", "detail",
             "selector", "html", "fix", "ask", "reason", "owner", "rule", "sitewide", "group_pages", "pdf")
-    return {"tool": "site-checkup", "version": VERSION, "site": site, "date": summary["date"].isoformat(),
+    return {"tool": "site-optimization", "version": VERSION, "site": site, "date": summary["date"].isoformat(),
             "profile": ctx.profile.get("_names") or [], "pages_checked": summary["pages"],
             "pages_failed": summary["errors"], "pages_not_reached": summary.get("left", 0),
             "counts": counts(items), "limits": LIMITS,
@@ -1103,7 +1103,7 @@ def main(argv=None):
     common(p)
     p.add_argument("--max-pages", type=int, default=150)
     p.add_argument("--pages", help="a text file of page addresses to check instead of following links")
-    p.add_argument("--out", help="folder for the report (default: Documents/site-checkup/checkups/<site>-<date>)")
+    p.add_argument("--out", help="folder for the report (default: Documents/site-optimization/checkups/<site>-<date>)")
     p.add_argument("--delay", type=float, default=None, help="seconds between pages (default: 1, or what the "
                    "site's robots.txt asks for)")
     p.add_argument("--ignore-robots", action="store_true", help="check pages robots.txt asks robots to skip; "

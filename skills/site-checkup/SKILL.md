@@ -68,7 +68,7 @@ keyboard, or whether it makes sense read aloud. Every report says so, and so sho
    ```
 
    It stops at 150 pages unless you pass `--max-pages`. Results go in the person's Documents
-   folder under `site-checkup/checkups/<site>-<date>/`, unless you pass `--out`. The last
+   folder under `site-optimization/checkups/<site>-<date>/`, unless you pass `--out`. The last
    lines printed are the paths of the report, the workbook and `findings.json`.
 
 4. Read `findings.json` from the results folder. It holds what the report holds, in a form

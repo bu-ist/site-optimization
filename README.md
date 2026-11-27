@@ -1,6 +1,6 @@
-# Site Checkup
+# Site Optimization
 
-Site Checkup helps the people who look after a website find what gets in their visitors' way
+Site Optimization helps the people who look after a website find what gets in their visitors' way
 and fix it. You give Claude your site's address and ask in plain words. Claude reads your
 public pages the way a visitor would and comes back with a short list: what is wrong, which
 page it is on, why it matters, and where to click in WordPress to fix it.
@@ -55,7 +55,7 @@ In the Claude desktop app:
 
 1. Open **Customize**, then **Plugins**.
 2. Choose **Add**, then **Add marketplace**, and enter `bu-ist/site-optimization`.
-3. Find **site-checkup** in the list and install it.
+3. Find **site-optimization** in the list and install it.
 
 In Claude Code in a terminal, run these two commands:
 
@@ -64,14 +64,14 @@ claude plugin marketplace add bu-ist/site-optimization
 ```
 
 ```
-claude plugin install site-checkup@site-checkup
+claude plugin install site-optimization@site-optimization
 ```
 
-To get a newer version later, run `claude plugin update site-checkup@site-checkup`, or use
+To get a newer version later, run `claude plugin update site-optimization@site-optimization`, or use
 **Update now** on the plugin's page in the app.
 
 If your organization manages Claude for you, the plugin may already be installed. Ask Claude
-"do you have the site-checkup skills?" to find out.
+"do you have the site-optimization skills?" to find out.
 
 ## Your first checkup
 

@@ -341,7 +341,7 @@ def redirect(to, status=302):
 def other_sites(h, nth):
     ua, path = h.headers.get("User-Agent", ""), h.path
     if path == "/blocked":
-        return html("Forbidden", 403) if "site-checkup" in ua else html("<html>Profile</html>")
+        return html("Forbidden", 403) if "site-optimization" in ua else html("<html>Profile</html>")
     if path == "/members":
         return redirect("/login?next=/members")
     if path == "/no-head":
@@ -583,8 +583,8 @@ check(not [p for p in SITE.paths() if p.startswith("/ie.js")], "a script inside 
 
 # --- politeness: who is asking, one request at a time, nothing off this computer
 agents = {ua for _m, _p, ua, _t in SITE.log + EXT.log}
-check(len(SITE.log) > 20 and len(EXT.log) > 8 and all("site-checkup" in ua for ua in agents),
-      "a request did not name site-checkup in its user agent: %r" % agents)
+check(len(SITE.log) > 20 and len(EXT.log) > 8 and all("site-optimization" in ua for ua in agents),
+      "a request did not name site-optimization in its user agent: %r" % agents)
 check("/robots.txt" in SITE.paths() and "/robots.txt" not in EXT.paths(), "robots.txt was not read for the site")
 check(SITE.peak == 1 and EXT.peak == 1, "a host got two requests at once (site %d, other %d)" % (SITE.peak, EXT.peak))
 check(contacted == {"127.0.0.1"}, "the scan contacted another host: %r" % (contacted - {"127.0.0.1"}))

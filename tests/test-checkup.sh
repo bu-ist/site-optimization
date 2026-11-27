@@ -10,7 +10,7 @@
 set -uo pipefail
 # Keep every request on this computer: the test pages embed things from real hosts on purpose,
 # and anything that is not a loopback address is sent to a closed port.
-export SITE_CHECKUP_CHROME_FLAGS="${SITE_CHECKUP_CHROME_FLAGS:-} --proxy-server=http://127.0.0.1:9"
+export SITE_OPTIMIZATION_CHROME_FLAGS="${SITE_OPTIMIZATION_CHROME_FLAGS:-} --proxy-server=http://127.0.0.1:9"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
 PYTHON="${PYTHON:-python3}"

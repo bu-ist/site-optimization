@@ -35,7 +35,7 @@ The check only reads. It does not sign in, click, or change anything.
 
 ## What you get
 
-A folder in your Documents folder, `site-checkup/speed/<site>-<date>/`, with three files:
+A folder in your Documents folder, `site-optimization/speed/<site>-<date>/`, with three files:
 
 | File | What it is |
 |---|---|

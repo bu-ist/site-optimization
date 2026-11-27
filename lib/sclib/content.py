@@ -613,7 +613,7 @@ def wrap(draft, title=None, lang="en"):
 
 def browser_pass(draft, title, lang, profile, chrome_path):
     """Run the page check on the wrapped draft. Returns (result, "") or (None, why not)."""
-    folder = tempfile.mkdtemp(prefix="site-checkup-draft-")
+    folder = tempfile.mkdtemp(prefix="site-optimization-draft-")
     page, result = os.path.join(folder, "draft.html"), os.path.join(folder, "result.json")
     try:
         with open(page, "w", encoding="utf-8") as fh:
@@ -738,7 +738,7 @@ def _inside(node, other):
 def merge(draft, findings, result, ctx, why_no_browser=""):
     """One result from the two passes. `result` is the page check's JSON, or None."""
     ran = result is not None
-    out = result or {"tool": "site-checkup", "version": VERSION, "profile": ctx.profile.get("_names") or [],
+    out = result or {"tool": "site-optimization", "version": VERSION, "profile": ctx.profile.get("_names") or [],
                      "counts": {}, "limits": checkup.LIMITS, "fix_first": [], "worth_fixing": [],
                      "easier_reading": [], "questions": [], "web_team": [], "items": [], "needs_look": [],
                      "manual_checks": [{"check": a, "how": b} for a, b in checkup.MANUAL_CHECKS]}

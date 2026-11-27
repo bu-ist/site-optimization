@@ -522,7 +522,7 @@ def report_html(site, records, items, meta):
     H.append("<li>The thresholds for main content (2.5 and 4 seconds) and for jumping (0.1 and 0.25) are the "
              "ones Google publishes for its %s.</li>" % _a("https://web.dev/articles/vitals", "Core Web Vitals"))
     H.append("<li>The workbook saved beside this report lists every item and each page's largest files.</li>")
-    H.append("<li>Made with site-checkup %s.</li>" % VERSION)
+    H.append("<li>Made with site-optimization %s.</li>" % VERSION)
     H.append("</ul></main></body></html>")
     return "\n".join(H)
 
@@ -569,7 +569,7 @@ def results_json(site, records, items, meta):
                 "saves_bytes": g["saves"], "why": g["why"], "fix": g["fix"], "ask": g["ask"],
                 "example_pages": g["pages"][:5]}
     keep = ("page", "check", "bucket", "title", "where", "kind", "text", "detail", "saves", "selector", "html", "fix", "ask")
-    return {"tool": "site-checkup page-speed", "version": VERSION, "site": site, "date": meta["date"].isoformat(),
+    return {"tool": "site-optimization page-speed", "version": VERSION, "site": site, "date": meta["date"].isoformat(),
             "conditions": CONDITIONS, "limits": LIMITS, "runs": meta.get("runs", 1),
             "pages": [{"url": r["url"], "error": r["error"]} if r["error"] else
                       {"url": r["url"], "error": "", "timing_ms": r["page"]["timing"],
@@ -690,7 +690,7 @@ def main(argv=None):
 
     def common(p):
         p.add_argument("url")
-        p.add_argument("--out", help="folder for the report (default: Documents/site-checkup/speed/<site>-<date>)")
+        p.add_argument("--out", help="folder for the report (default: Documents/site-optimization/speed/<site>-<date>)")
         p.add_argument("--profile", action="append", help="an organization profile by name or path")
         p.add_argument("--chrome", help="path to Chrome, Edge or Chromium if it is not found automatically")
         p.add_argument("--no-slowdown", action="store_true", help="measure at this computer's full speed")

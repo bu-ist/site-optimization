@@ -3,7 +3,7 @@
 
   purity   nothing internal to one organization's operations: ticket numbers, private network
            addresses, staging host names, personal email addresses. More patterns, one regular
-           expression per line, are read from the file named by SITE_CHECKUP_PRIVATE_PATTERNS
+           expression per line, are read from the file named by SITE_OPTIMIZATION_PRIVATE_PATTERNS
            when it is set; that file is kept outside the repository so the list itself is not
            published.
   dates    compliance dates appear only in data/legal-dates.json, so one edit changes every
@@ -59,14 +59,14 @@ PURITY_SKIP = {"LICENSE", "tests/lint.py"}
 
 def purity():
     patterns = [(re.compile(p), why) for p, why in PURITY]
-    extra = os.environ.get("SITE_CHECKUP_PRIVATE_PATTERNS")
+    extra = os.environ.get("SITE_OPTIMIZATION_PRIVATE_PATTERNS")
     if extra and os.path.isfile(extra):
         for line in lines(extra):
             line = line.strip()
             if line and not line.startswith("#"):
                 patterns.append((re.compile(line, re.I), "a private pattern"))
     else:
-        print("  note: SITE_CHECKUP_PRIVATE_PATTERNS is not set, so only the general patterns were checked")
+        print("  note: SITE_OPTIMIZATION_PRIVATE_PATTERNS is not set, so only the general patterns were checked")
     bad = 0
     for path in files():
         if rel(path) in PURITY_SKIP:

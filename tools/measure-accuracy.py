@@ -80,7 +80,7 @@ def main():
 
     closed = [p for p, _ua in seen if p.startswith("/private/")]
     agents = sorted({ua for _p, ua in seen if ua})
-    honest = all("site-checkup/" in ua for ua in agents)
+    honest = all("site-optimization/" in ua for ua in agents)
 
     print("%-28s %6s %6s %6s %9s %7s" % ("check", "found", "missed", "extra", "precision", "recall"))
     for check in sorted(set(tp) | set(fn) | set(fp)):
@@ -99,7 +99,7 @@ def main():
     if closed:
         print("ROBOTS a page robots.txt closes was requested: %s" % closed[:3])
     if not honest:
-        print("AGENT  a request did not name site-checkup: %s" % agents)
+        print("AGENT  a request did not name site-optimization: %s" % agents)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump({"found": T, "missed": N, "extra": P, "seconds": round(seconds, 1), "by_check": {

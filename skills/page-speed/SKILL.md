@@ -58,7 +58,7 @@ The check only reads. It does not sign in, click or change anything.
    python3 "${CLAUDE_SKILL_DIR}/scripts/speed.py" site https://www.example.edu/department/
    ```
 
-   Results go in the person's Documents folder under `site-checkup/speed/<site>-<date>/`,
+   Results go in the person's Documents folder under `site-optimization/speed/<site>-<date>/`,
    unless you pass `--out`. The last lines printed are the paths of the report, the workbook
    and `speed.json`.
 

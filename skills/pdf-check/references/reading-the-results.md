@@ -124,7 +124,7 @@ and keep the standard in parentheses, not in the headline:
 
 ```
 PDF check: <file name>
-Checked <date> with site-checkup's pdf-check, which reads the file's structure.
+Checked <date> with site-optimization's pdf-check, which reads the file's structure.
 
 Verdict: <verdict>. <One sentence saying why.>
 

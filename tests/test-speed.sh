@@ -9,7 +9,7 @@
 set -uo pipefail
 # Keep every request on this computer: the test pages embed things from real hosts on purpose,
 # and anything that is not a loopback address is sent to a closed port.
-export SITE_CHECKUP_CHROME_FLAGS="${SITE_CHECKUP_CHROME_FLAGS:-} --proxy-server=http://127.0.0.1:9"
+export SITE_OPTIMIZATION_CHROME_FLAGS="${SITE_OPTIMIZATION_CHROME_FLAGS:-} --proxy-server=http://127.0.0.1:9"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
 PYTHON="${PYTHON:-python3}"
@@ -115,7 +115,7 @@ with tempfile.TemporaryDirectory() as tmp:
         check(v == [], "the speed report has accessibility violations: %s" % v)
         html = open(reports[0], encoding="utf-8").read()
         check("lab" in html.lower(), "the report does not say these are lab measurements")
-    check(agents and all("site-checkup/" in (ua or "") for ua in agents), "a request did not say who it was: %s" % agents)
+    check(agents and all("site-optimization/" in (ua or "") for ua in agents), "a request did not say who it was: %s" % agents)
 
 print("  PASS page-speed: planted problems found, plain page clean, report accessible" if not bad else "  %d failure(s)" % bad)
 sys.exit(1 if bad else 0)

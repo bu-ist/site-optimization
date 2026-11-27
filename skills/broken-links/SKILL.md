@@ -62,7 +62,7 @@ see. Those go in a list for the person to open themselves.
    ```
 
    It stops reading pages at 150 unless you pass `--max-pages` with a higher number. The
-   results go in the person's Documents folder, under `site-checkup/links/<site>-<date>/`,
+   results go in the person's Documents folder, under `site-optimization/links/<site>-<date>/`,
    unless you pass `--out` with another folder. The last lines it prints are the paths of the
    report, the workbook and the data file.
 

@@ -31,7 +31,7 @@ submit a form, or change anything on your site.
 
 ## What you get
 
-A folder in your Documents folder, `site-checkup/links/<site>-<date>/`, with five files:
+A folder in your Documents folder, `site-optimization/links/<site>-<date>/`, with five files:
 
 | File | What it is |
 |---|---|

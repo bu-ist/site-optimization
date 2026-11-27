@@ -1,6 +1,6 @@
 # Reading the broken-links report
 
-A scan writes five files into one folder, `Documents/site-checkup/links/<site>-<date>/` unless
+A scan writes five files into one folder, `Documents/site-optimization/links/<site>-<date>/` unless
 `--out` says otherwise.
 
 | File | What it is |

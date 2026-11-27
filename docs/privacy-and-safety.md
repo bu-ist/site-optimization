@@ -45,12 +45,12 @@ your decision.
 
 ## Where reports are saved
 
-In your Documents folder, under `site-checkup/`. Each run gets its own dated folder. You can
+In your Documents folder, under `site-optimization/`. Each run gets its own dated folder. You can
 delete them whenever you like, and `--out` puts them somewhere else.
 
 ## Good manners toward the site
 
-- Every request says what it is: `site-checkup/<version>` and the address of this project.
+- Every request says what it is: `site-optimization/<version>` and the address of this project.
   A site owner who sees it in their logs can find out what it was.
 - The site's `robots.txt` is obeyed, including a request to go slowly. You can override that
   for a site that is yours.

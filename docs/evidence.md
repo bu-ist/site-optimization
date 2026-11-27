@@ -1,6 +1,6 @@
-# The evidence behind site-checkup
+# The evidence behind site-optimization
 
-site-checkup is a set of tools that help website editors find and fix accessibility problems, missing alt text, broken links, inaccessible PDFs and slow pages. Several of its design decisions rest on what disabled people and their organizations have said, and on published measurements. This page lists those decisions with the evidence for each, so that anyone deciding whether to trust the tools can check it.
+site-optimization is a set of tools that help website editors find and fix accessibility problems, missing alt text, broken links, inaccessible PDFs and slow pages. Several of its design decisions rest on what disabled people and their organizations have said, and on published measurements. This page lists those decisions with the evidence for each, so that anyone deciding whether to trust the tools can check it.
 
 ## How the sources were read
 
@@ -30,7 +30,7 @@ Each report states what a machine checked and what still needs a person. No tool
 - The National Federation of the Blind, in [Resolution 2021-04](https://nfb.org/resources/speeches-and-reports/resolutions/2021-resolutions), condemns vendors' claims that a product delivers compliance easily and protects against lawsuits. In the NFB's words, "complete and long-lasting accessibility requires more than a one-time installation of code".
 - The American Council of the Blind, in [Resolution 2021-09](https://www.acb.org/2021-resolutions), says overlay products tell business owners, falsely, that their obligations are met and that nothing more needs doing.
 - In April 2025 the US Federal Trade Commission [approved a final order](https://www.ftc.gov/news-events/news/press-releases/2025/04/ftc-approves-final-order-requiring-accessibe-pay-1-million) requiring accessiBe to pay $1 million and to stop claiming, without evidence, that its automated product makes a site WCAG-compliant.
-- site-checkup drafts some fixes with AI, so it will be read against these positions. NFB [Resolution 2026-16](https://nfb.org/resources/speeches-and-reports/resolutions/2026-resolutions) asks that AI tools produce output conforming to WCAG 2.2 Level AA by default and that blind people take part in testing them.
+- site-optimization drafts some fixes with AI, so it will be read against these positions. NFB [Resolution 2026-16](https://nfb.org/resources/speeches-and-reports/resolutions/2026-resolutions) asks that AI tools produce output conforming to WCAG 2.2 Level AA by default and that blind people take part in testing them.
 
 ## A guided manual pass is part of a page check
 

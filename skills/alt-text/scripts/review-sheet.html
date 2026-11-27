@@ -328,7 +328,7 @@ const DATA = /*__DATA__*/null;
   // each image (post, position in the page, Media Library item, the alt it had) to act on it.
   function decisions() {
     return {
-      tool: "site-checkup alt-text review 1", site: DATA && DATA.site, mode: DATA && DATA.mode, id: DATA && DATA.id,
+      tool: "site-optimization alt-text review 1", site: DATA && DATA.site, mode: DATA && DATA.mode, id: DATA && DATA.id,
       exported: new Date().toISOString(),
       proposals: rows.map(function (row, i) {
         const s = state[i], out = Object.assign({}, row.p), text = s.text.trim();

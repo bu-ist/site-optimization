@@ -6,7 +6,7 @@ This skill began as a copy of **html-accessibility** by Jonathan Williams.
 - Commit: `fef592530fe46911970b97d826d6e7d13577ca25` (dated 2026-07-07)
 - License: GPL-3.0-or-later
 
-site-checkup is also licensed GPL-3.0-or-later; the license text is in `LICENSE` at the root
+site-optimization is also licensed GPL-3.0-or-later; the license text is in `LICENSE` at the root
 of this repository. This is the project's own copy and it has diverged from the original, so
 changes here are not expected to merge back cleanly.
 

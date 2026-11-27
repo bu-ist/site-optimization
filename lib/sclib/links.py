@@ -1168,7 +1168,7 @@ def report_html(ctx, site, org, summary, notes, max_rows=40):
              "redirects without end. A refusal, a timeout or a server error is never reported as broken.</li>")
     H.append("<li>The workbook saved beside this report has the same lists as sheets you can sort and filter, "
              "and links.json has them for other tools.</li>")
-    H.append("<li>Made with %s %s.</li>" % (_a(PROJECT_URL, "site-checkup"), VERSION))
+    H.append("<li>Made with %s %s.</li>" % (_a(PROJECT_URL, "site-optimization"), VERSION))
     H.append("</ul></main></body></html>")
     return "\n".join(H)
 
@@ -1235,7 +1235,7 @@ def links_json(ctx, site, org, summary, notes):
         out.update(more)
         return out
 
-    return {"tool": "site-checkup", "skill": "broken-links", "version": VERSION, "site": site.url,
+    return {"tool": "site-optimization", "skill": "broken-links", "version": VERSION, "site": site.url,
             "date": summary["date"].isoformat(), "source": summary.get("source", "crawl"),
             "profile": ctx.profile.get("_names") or [], "pages_read": summary.get("pages", 0),
             "links_checked": summary.get("links", 0), "pages_not_read": summary.get("left", 0),
@@ -1402,7 +1402,7 @@ def main(argv=None):
         p.add_argument("--profile", action="append", help="an organization profile by name or path; repeat to "
                        "layer several; \"none\" turns off the automatic choice")
         if requests:
-            p.add_argument("--out", help="folder for the results (default: Documents/site-checkup/links/<site>-<date>)")
+            p.add_argument("--out", help="folder for the results (default: Documents/site-optimization/links/<site>-<date>)")
             p.add_argument("--delay", type=float, default=None, help="seconds between requests to the site "
                            "(default: 1, or what the site's robots.txt asks for)")
             p.add_argument("--external-delay", type=float, default=1.0, help="seconds between requests to any "

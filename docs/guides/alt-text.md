@@ -36,7 +36,7 @@ Each decision on the review page takes a few seconds. The page works with a keyb
 
 ## What you get
 
-A folder in your Documents folder, `site-checkup/alt-text/<site>-<date>/`. The files you use:
+A folder in your Documents folder, `site-optimization/alt-text/<site>-<date>/`. The files you use:
 
 | File | What it is |
 |---|---|

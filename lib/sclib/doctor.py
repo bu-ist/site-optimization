@@ -28,7 +28,7 @@ def _python():
 def _files():
     lost = [p for p in (AXE_JS, PAGE_CHECKS_JS) if not os.path.isfile(p)]
     if lost:
-        return False, ("Part of the plugin is missing (%s). Remove the site-checkup plugin and install it again."
+        return False, ("Part of the plugin is missing (%s). Remove the site-optimization plugin and install it again."
                        % ", ".join(os.path.basename(p) for p in lost))
     return True, "The plugin's own files are all here"
 
@@ -110,7 +110,7 @@ def run(url=None, chrome=None, out=sys.stdout):
     for ok, msg in lines:
         out.write("%-8s%s\n" % ("ok" if ok else "missing", msg))
     if need and browser_ok:
-        out.write("\nEverything is in place (site-checkup %s).\n" % VERSION)
+        out.write("\nEverything is in place (site-optimization %s).\n" % VERSION)
         return 0
     if need:
         out.write("\nThe link check and the PDF check will work. Page checks need the browser fixed first.\n")

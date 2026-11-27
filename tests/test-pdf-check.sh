@@ -14,7 +14,7 @@
 set -uo pipefail
 # Keep every request on this computer: the test pages embed things from real hosts on purpose,
 # and anything that is not a loopback address is sent to a closed port.
-export SITE_CHECKUP_CHROME_FLAGS="${SITE_CHECKUP_CHROME_FLAGS:-} --proxy-server=http://127.0.0.1:9"
+export SITE_OPTIMIZATION_CHROME_FLAGS="${SITE_OPTIMIZATION_CHROME_FLAGS:-} --proxy-server=http://127.0.0.1:9"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
 [ -f "$ROOT/lib/sclib/pdf.py" ] || { echo "  FAIL lib/sclib/pdf.py missing"; exit 1; }
@@ -368,7 +368,7 @@ fetch = P.Fetcher(40 << 20, gap=0)
 r = P.check_source(BASE + "untagged.pdf", fetch)
 check(r["checked"] and r["verdict"] == P.WEB_PAGE and r["name"] == "untagged.pdf",
       "a PDF at an address is fetched and checked, got %r %r" % (r["verdict"], r["why"]))
-check(agents and all("site-checkup/" in a for a in agents), "every request names this tool in its user agent: %r"
+check(agents and all("site-optimization/" in a for a in agents), "every request names this tool in its user agent: %r"
       % sorted(set(agents)))
 r = P.check_source(BASE + "missing.pdf", fetch)
 check(not r["checked"] and "404" in r["why"], "a missing address is not checked and says why: %r" % r["why"])
@@ -488,9 +488,9 @@ except (ValueError, KeyError, IndexError) as e:
     check(False, "--json prints JSON: %r %r" % (e, (p.stdout + p.stderr)[:200]))
 p = subprocess.run([sys.executable, script, os.path.join(site, "tagged.pdf"), os.path.join(site, "form.pdf")],
                    capture_output=True, text=True, env=env, timeout=120)
-default = os.path.join(tmp, "Documents", "site-checkup", "pdfs")
+default = os.path.join(tmp, "Documents", "site-optimization", "pdfs")
 check(p.returncode == 0 and os.path.isdir(default) and len(os.listdir(default)) == 3,
-      "without --out a batch is written under Documents/site-checkup/pdfs: %r" % (p.stdout + p.stderr)[-300:])
+      "without --out a batch is written under Documents/site-optimization/pdfs: %r" % (p.stdout + p.stderr)[-300:])
 p = subprocess.run([sys.executable, script, os.path.join(tmp, "nothing-here.pdf")], capture_output=True, text=True,
                    env=env, timeout=120)
 check(p.returncode == 1 and "could not be opened" in p.stdout, "a missing file is reported in a sentence, exit 1")

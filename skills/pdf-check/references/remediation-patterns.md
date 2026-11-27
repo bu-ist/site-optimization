@@ -367,8 +367,8 @@ acceptable leftover.
 ## Verification, after every pass
 
 ```
-"$HOME/site-checkup-pdf-tools/bin/python" "${CLAUDE_SKILL_DIR}/scripts/advanced/verify_tags.py" original.pdf copy.pdf
-"$HOME/site-checkup-pdf-tools/bin/python" "${CLAUDE_SKILL_DIR}/scripts/advanced/verify_tags.py" original.pdf copy.pdf --dump
+"$HOME/site-optimization-pdf-tools/bin/python" "${CLAUDE_SKILL_DIR}/scripts/advanced/verify_tags.py" original.pdf copy.pdf
+"$HOME/site-optimization-pdf-tools/bin/python" "${CLAUDE_SKILL_DIR}/scripts/advanced/verify_tags.py" original.pdf copy.pdf --dump
 ```
 
 One run makes three independent checks. Exit 1 means the file does not go out.

@@ -92,7 +92,7 @@ Every PDF linked from one web page:
 python3 "${CLAUDE_SKILL_DIR}/scripts/pdf_triage.py" --page "https://www.example.edu/department/forms/"
 ```
 
-A batch writes three files to `Documents/site-checkup/pdfs` in the person's home folder: an HTML
+A batch writes three files to `Documents/site-optimization/pdfs` in the person's home folder: an HTML
 report to read, a workbook to work through, and a JSON file for you. `--out FOLDER` puts them
 somewhere else, and `--report` writes them for a single PDF too. Tell the person where the
 files are and open the HTML report for them if you can.

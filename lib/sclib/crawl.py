@@ -15,7 +15,7 @@ import urllib.robotparser
 from . import AGENT_TOKEN
 
 HTTP_UA = "Mozilla/5.0 (compatible; %s)" % AGENT_TOKEN
-ROBOTS_NAME = "site-checkup"
+ROBOTS_NAME = "site-optimization"
 
 # Paths that are not pages an editor writes: generated listings and archives, WordPress
 # machinery, uploaded files.

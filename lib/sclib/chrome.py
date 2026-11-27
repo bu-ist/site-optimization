@@ -8,8 +8,8 @@ Two ways to talk to the browser, same DevTools protocol messages on both:
              to DevToolsActivePort in its profile folder, and this module speaks WebSocket to
              it. Works everywhere, and is what Windows uses.
 
-SITE_CHECKUP_TRANSPORT=pipe|websocket forces one. SITE_CHECKUP_CHROME names the browser
-binary. SITE_CHECKUP_CHROME_FLAGS adds flags (for example --no-sandbox in a container).
+SITE_OPTIMIZATION_TRANSPORT=pipe|websocket forces one. SITE_OPTIMIZATION_CHROME names the browser
+binary. SITE_OPTIMIZATION_CHROME_FLAGS adds flags (for example --no-sandbox in a container).
 """
 
 import base64
@@ -43,7 +43,7 @@ WINDOWS_TAILS = [
 
 def candidates(explicit=None):
     out = [explicit] if explicit else []
-    env = os.environ.get("SITE_CHECKUP_CHROME")
+    env = os.environ.get("SITE_OPTIMIZATION_CHROME")
     if env:
         out.append(env)
     if WINDOWS:
@@ -129,11 +129,21 @@ class _Pipe(object):
 class _WebSocket(object):
     """DevTools messages over a WebSocket to 127.0.0.1 (RFC 6455, text frames only)."""
 
-    def __init__(self, argv, profile):
+    def __init__(self, argv, profile, wait=30):
         self.proc = subprocess.Popen(argv + ["--remote-debugging-port=0", "about:blank"],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            self._connect(profile, wait)
+        except Exception:
+            # Do not leave a browser running that nothing is talking to.
+            if self.proc.poll() is None:
+                self.proc.kill()
+                self.proc.wait()
+            raise
+
+    def _connect(self, profile, wait):
         port_file = os.path.join(profile, "DevToolsActivePort")
-        deadline = time.time() + 30
+        deadline = time.time() + wait
         lines = []
         while time.time() < deadline:
             try:
@@ -241,18 +251,23 @@ class Chrome(object):
     def __init__(self, path, width=1280, height=900, user_agent=None, block_media=True, transport=None,
                  extra_args=()):
         self.path = path
-        self.profile = tempfile.mkdtemp(prefix="site-checkup-")
-        argv = [path, "--headless=new", "--user-data-dir=" + self.profile, "--no-first-run",
-                "--no-default-browser-check", "--disable-extensions", "--mute-audio",
-                "--autoplay-policy=no-user-gesture-required", "--window-size=%d,%d" % (width, height)]
-        argv += list(extra_args) + os.environ.get("SITE_CHECKUP_CHROME_FLAGS", "").split()
-        transport = transport or os.environ.get("SITE_CHECKUP_TRANSPORT") or ("websocket" if WINDOWS else "pipe")
+        transport = transport or os.environ.get("SITE_OPTIMIZATION_TRANSPORT") or ("websocket" if WINDOWS else "pipe")
         self.transport = transport
-        try:
-            self._io = _WebSocket(argv, self.profile) if transport == "websocket" else _Pipe(argv)
-        except Exception:
-            shutil.rmtree(self.profile, ignore_errors=True)
-            raise
+        # The first start of a browser after an update or a restart can take longer than any
+        # later one, so a start that does not answer is tried once more, with a longer wait.
+        for wait in (30, 90):
+            self.profile = tempfile.mkdtemp(prefix="site-optimization-")
+            argv = [path, "--headless=new", "--user-data-dir=" + self.profile, "--no-first-run",
+                    "--no-default-browser-check", "--disable-extensions", "--mute-audio",
+                    "--autoplay-policy=no-user-gesture-required", "--window-size=%d,%d" % (width, height)]
+            argv += list(extra_args) + os.environ.get("SITE_OPTIMIZATION_CHROME_FLAGS", "").split()
+            try:
+                self._io = _WebSocket(argv, self.profile, wait) if transport == "websocket" else _Pipe(argv)
+                break
+            except Exception:
+                shutil.rmtree(self.profile, ignore_errors=True)
+                if wait == 90 or transport != "websocket":
+                    raise
         self.proc = self._io.proc
         self._id, self.events = 0, []
         try:
