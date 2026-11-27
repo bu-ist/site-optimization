@@ -319,12 +319,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             for k, v in headers.items():
                 self.send_header(k, v)
             self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            if self.command != "HEAD":
-                self.wfile.write(data)
         finally:
+            # Counted as finished before the first byte goes out. A client that has the whole
+            # answer may send its next request before this thread runs again, and that is one
+            # request after another, not two at once.
             with srv.guard:
                 srv.active -= 1
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
 
 def html(body, status=200):
