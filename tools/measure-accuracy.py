@@ -51,9 +51,11 @@ def main():
                 want[base].append(("a11y-contact", "fix"))
         with open(os.path.join(out, "findings.json"), encoding="utf-8") as fh:
             found = json.load(fh)
+        with open(os.path.join(out, "items.jsonl"), encoding="utf-8") as fh:
+            occurrences = [json.loads(line) for line in fh if line.strip()]
 
     got = collections.defaultdict(set)
-    for i in found["items"]:
+    for i in occurrences:
         got[i["page"]].add((i["check"], i["bucket"]))
     tp, fn, fp = collections.Counter(), collections.Counter(), collections.Counter()
     missed, extra = [], []

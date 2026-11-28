@@ -1,12 +1,13 @@
 # Reading the results
 
-A checkup writes four files into its results folder:
+A checkup writes five files into its results folder:
 
 | File | What it is |
 |---|---|
 | `<site>-checkup-<date>.html` | The report, for the person to open in a browser. |
 | `<site>-checkup-<date>.xlsx` | A workbook with every item page by page, for sorting and for sharing with colleagues. |
-| `findings.json` | The same findings for you to read. |
+| `findings.json` | The summary for you to read whole: each kind of problem once, ranked. |
+| `items.jsonl` | Every single occurrence, one to a line. Search it; do not read it whole. |
 | `pages.jsonl` | The raw result for each page. The `reduce` command rebuilds the report from it. |
 
 ## findings.json
@@ -27,7 +28,7 @@ Top level:
 | `easier_reading` | Advice on long paragraphs, capitals, justified text and the like. No standard requires it. |
 | `questions` | Things a person has to decide. |
 | `web_team` | Theme and plugin problems. |
-| `items` | Every single finding, one per place it occurs. |
+| `items_file` | The name of the file that holds every single occurrence, `items.jsonl`. |
 
 Each entry in `fix_first`, `worth_fixing`, `easier_reading`, `questions` and `web_team` is one
 kind of problem:
@@ -46,7 +47,12 @@ kind of problem:
 | `where_to_edit` | Set when every occurrence is in the same kind of place, such as a menu. When some are in a menu or widget and others in page content, it says how many are in each. |
 | `example_pages` | Up to five pages that have it. |
 
-Each entry in `items` is one occurrence:
+## items.jsonl
+
+Each line is one occurrence, as one JSON object. On a large site this file has thousands of
+lines, so search it for the page address or the `check` name you are working on (the `check`
+of an entry in `fix_first` is the `check` of its lines here) and read only what matches. The
+check of one page with the `page` command prints the same objects inline, as `items`.
 
 | Field | Meaning |
 |---|---|

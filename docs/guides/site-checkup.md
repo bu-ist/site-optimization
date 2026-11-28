@@ -33,13 +33,14 @@ The check only reads. It does not sign in, fill in a form, or change anything on
 
 ## What you get
 
-A folder in your Documents folder, `site-optimization/checkups/<site>-<date>/`, with four files:
+A folder in your Documents folder, `site-optimization/checkups/<site>-<date>/`, with five files:
 
 | File | What it is |
 |---|---|
 | `<site>-checkup-<date>.html` | The report. Open it in your browser. |
 | `<site>-checkup-<date>.xlsx` | A workbook with every item page by page, to sort and share. |
-| `findings.json` | The same findings in the form Claude reads. |
+| `findings.json` | A summary of the findings in the form Claude reads. |
+| `items.jsonl` | Every single finding, one to a line, for Claude to search. |
 | `pages.jsonl` | The raw result for each page. Claude can rebuild the report from it. |
 
 The report has five groups. "Fix first" holds the problems that break the standard, most

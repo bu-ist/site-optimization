@@ -43,8 +43,15 @@ def check(cond, msg):
     if not cond:
         print("  FAIL " + msg)
         bad = 1
-for key in ("fix_first", "worth_fixing", "easier_reading", "questions", "web_team", "items", "limits", "counts"):
+for key in ("fix_first", "worth_fixing", "easier_reading", "questions", "web_team", "items_file", "limits", "counts"):
     check(key in d, "findings.json has no %s" % key)
+# The summary is read whole, so every single occurrence is kept out of it, in a file of its own.
+check("items" not in d, "findings.json carries every occurrence; they belong in items.jsonl")
+import os
+lines = [json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[1]), d.get("items_file") or "items.jsonl"), encoding="utf-8")]
+listed = sum(g["places"] for k in ("fix_first", "worth_fixing", "easier_reading", "questions", "web_team") for g in d[k])
+check(lines and all(i.get("page") and i.get("check") and i.get("bucket") for i in lines), "items.jsonl is empty or an item has no page, check or bucket")
+check(len(lines) == listed, "items.jsonl has %d items and the lists count %d places" % (len(lines), listed))
 check(d["limits"] and "cannot" in d["limits"], "findings.json does not say what an automated check cannot tell")
 scores = [g["score"] for g in d["fix_first"]]
 check(scores == sorted(scores, reverse=True), "fix_first is not ranked by score")

@@ -943,13 +943,21 @@ def write_reports(ctx, site, records, items, pdfs, summary, out_dir):
     slug, day = web.site_slug(site), summary["date"].isoformat()
     paths = {"report": os.path.join(out_dir, "%s-checkup-%s.html" % (slug, day)),
              "workbook": os.path.join(out_dir, "%s-checkup-%s.xlsx" % (slug, day)),
-             "findings": os.path.join(out_dir, "findings.json")}
+             "findings": os.path.join(out_dir, "findings.json"),
+             "items": os.path.join(out_dir, "items.jsonl")}
     with open(paths["report"], "w", encoding="utf-8") as fh:
         fh.write(report_html(ctx, site, items, records, pdfs, summary))
     write_xlsx(paths["workbook"], workbook_sheets(ctx, site, items, records, pdfs, summary),
                title="Site checkup: %s" % site)
+    # Every single occurrence goes in its own file, one to a line, so the summary stays small
+    # enough to read whole however large the site is and one page's lines can be searched for.
+    found = findings_json(ctx, site, items, records, pdfs, summary)
+    with open(paths["items"], "w", encoding="utf-8") as fh:
+        for item in found.pop("items"):
+            fh.write(json.dumps(item) + "\n")
+    found["items_file"] = os.path.basename(paths["items"])
     with open(paths["findings"], "w", encoding="utf-8") as fh:
-        json.dump(findings_json(ctx, site, items, records, pdfs, summary), fh, indent=1)
+        json.dump(found, fh, indent=1)
     return paths
 
 
@@ -986,6 +994,7 @@ def report(ctx, site, records, pdfs, meta, out_dir, log):
     log("Report:   " + paths["report"])
     log("Workbook: " + paths["workbook"])
     log("Data:     " + paths["findings"])
+    log("Items:    " + paths["items"])
     return paths, items
 
 
