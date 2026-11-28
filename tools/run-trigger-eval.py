@@ -6,9 +6,13 @@ settings, with tools that could act on anything turned off, and stops after Clau
 turn. The skill named in that turn's first Skill call is the answer. This uses your Claude
 account and costs a little for every request.
 
-    python3 tools/run-trigger-eval.py [--model sonnet] [--jobs 4] [--only SKILL] [--json FILE]
+The same request does not always get the same answer, so each one is asked several times
+(--tries, 3 unless you say otherwise) and counts as right when more than half of its tries
+reach the expected skill. A request that missed on any try is listed with its count.
 
-Exits 1 when any request went to a skill other than the expected one.
+    python3 tools/run-trigger-eval.py [--model sonnet] [--jobs 4] [--tries 3] [--only SKILL] [--json FILE]
+
+Exits 1 when any request is wrong or could not be run.
 """
 import argparse
 import collections
@@ -58,6 +62,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="sonnet")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--tries", type=int, default=3, help="how many times to ask each request (default 3)")
     ap.add_argument("--only", help="run only the requests expected to reach this skill (or 'none')")
     ap.add_argument("--json", help="write every result here")
     args = ap.parse_args()
@@ -66,30 +71,44 @@ def main():
     if args.only:
         want = None if args.only == "none" else args.only
         queries = [q for q in queries if q["expect"] == want]
+    tries = max(1, args.tries)
     with tempfile.TemporaryDirectory() as cwd:
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-            results = list(pool.map(lambda q: ask(q["q"], args.model, cwd), queries))
-    wrong, errors, cost = [], [], 0.0
+            flat = list(pool.map(lambda q: ask(q["q"], args.model, cwd), [q for q in queries for _ in range(tries)]))
+    results = [flat[i * tries:(i + 1) * tries] for i in range(len(queries))]
+    wrong, unsteady, errors, cost = [], [], [], 0.0
     tally = collections.defaultdict(lambda: [0, 0])
-    for q, r in zip(queries, results):
-        cost += r["cost"]
-        ok = r["skill"] in (q.get("accept") or [q["expect"]]) and not r["error"]
+    for q, runs in zip(queries, results):
+        cost += sum(r["cost"] for r in runs)
+        failed = [r for r in runs if r["error"]]
+        if failed:
+            errors.append((q, failed[0]))
+            tally[q["expect"] or "(none)"][1] += 1
+            continue
+        accept = q.get("accept") or [q["expect"]]
+        misses = [r for r in runs if r["skill"] not in accept]
+        ok = len(misses) * 2 < tries
         tally[q["expect"] or "(none)"][0 if ok else 1] += 1
-        if r["error"]:
-            errors.append((q, r))
-        elif not ok:
-            wrong.append((q, r))
+        if misses:
+            (unsteady if ok else wrong).append((q, misses))
     for name in sorted(tally):
         print("%-22s %2d right  %2d wrong" % (name, tally[name][0], tally[name][1]))
-    for q, r in wrong:
-        went = r["skill"] or ("no skill (first tool: %s)" % r["first_tool"] if r["first_tool"] else "no skill")
-        print("\nwent to %s, expected %s:\n  %s" % (went, q["expect"] or "no skill", q["q"][:160]))
+
+    def went(r):
+        return r["skill"] or ("no skill (first tool: %s)" % r["first_tool"] if r["first_tool"] else "no skill")
+
+    for label, group in (("wrong", wrong), ("right, with a miss", unsteady)):
+        for q, misses in group:
+            places = ", ".join(sorted({went(r) for r in misses}))
+            print("\n%s: %d of %d tries reached %s; the rest went to %s:\n  %s" % (
+                label, tries - len(misses), tries, q["expect"] or "no skill", places, q["q"][:160]))
     for q, r in errors:
         print("\ndid not run (%s):\n  %s" % (r["error"], q["q"][:160]))
-    print("\n%d requests, model %s, about $%.2f" % (len(queries), args.model, cost))
+    print("\n%d requests, %d tries each, model %s, about $%.2f" % (len(queries), tries, args.model, cost))
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
-            json.dump([dict(q, got=r["skill"], error=r["error"]) for q, r in zip(queries, results)], fh, indent=1)
+            json.dump([dict(q, got=[r["skill"] for r in runs], errors=[r["error"] for r in runs if r["error"]])
+                       for q, runs in zip(queries, results)], fh, indent=1)
     return 1 if wrong or errors else 0
 
 
