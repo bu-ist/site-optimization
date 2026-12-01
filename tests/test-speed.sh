@@ -56,6 +56,10 @@ HEAVY = ("<h1>Heavy page</h1>"
          "<p><img src=\"/hero.png\" loading=\"lazy\" alt=\"Students on the lawn\" style=\"width:100%\"></p>"
          "<p>Some text about the department.</p>"
          "<p><img src=\"/wide.png\" width=\"160\" height=\"60\" alt=\"A small picture from a large file\"></p>"
+         # Phone width picks small.png; the desktop-width re-measure fetches large.png, which
+         # must not be counted against the next page.
+         "<p><img src=\"/small.png\" srcset=\"/small.png 400w, /large.png 1600w\" "
+         "sizes=\"(min-width: 800px) 100vw, 10px\" alt=\"A picture that changes size\"></p>"
          "<script>setTimeout(function(){var d=document.createElement('div');d.style.height='320px';"
          "d.textContent='A notice that arrives late';document.querySelector('.entry-content').prepend(d)},900)</script>")
 PLAIN = "<h1>Plain page</h1><p>Office hours are Monday to Friday, 9 to 5.</p><p>Write to us at the front desk.</p>"
@@ -69,6 +73,8 @@ with tempfile.TemporaryDirectory() as tmp:
         fh.write(SHELL % ("Plain page", PLAIN))
     png(os.path.join(site, "hero.png"), 500, 380, 7)      # about 570 KB, shown full width
     png(os.path.join(site, "wide.png"), 1200, 120, 11)    # about 430 KB, shown 160 pixels wide
+    png(os.path.join(site, "small.png"), 400, 40, 3)
+    png(os.path.join(site, "large.png"), 1600, 40, 5)
     script = os.path.join(ROOT, "skills", "page-speed", "scripts", "speed.py")
     with fixture_site.serve(site) as (base, requests):
         out = os.path.join(tmp, "out")
@@ -90,6 +96,9 @@ with tempfile.TemporaryDirectory() as tmp:
         for want in ("lcp-lazy", "image-heavy", "image-oversized", "layout-shift"):
             check(want in heavy, "the heavy page's %s was not found (found %s)" % (want, sorted(heavy)))
         check(not plain, "the plain page was given advice: %s" % sorted(plain))
+        if len(pages) == 2 and not pages["/plain/"]["error"]:
+            check(pages["/plain/"]["bytes_by_type"].get("Image", 0) == 0,
+                  "the plain page was charged for the previous page's images: %r" % pages["/plain/"]["bytes_by_type"])
         for i in d["items"]:
             check(i["bucket"] == "fix", "%s in page content went to '%s', not to the editor" % (i["check"], i["bucket"]))
             check(i["fix"], "%s has no fix" % i["check"])
