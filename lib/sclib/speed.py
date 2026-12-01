@@ -263,6 +263,9 @@ def measure(chrome, url, profile=None, timeout=90, settle=3.0):
     t0 = time.time()
     try:
         chrome.send("Network.clearBrowserCache", session=True)
+        # Start this page with no events: requests the previous page made after its drain
+        # (images fetched at desktop width, late beacons) are not this page's.
+        chrome.events = []
         err = chrome.navigate(url, timeout=timeout, settle=settle, keep_events=True)
         events = chrome.drain(0.5)
         if err:
