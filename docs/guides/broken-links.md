@@ -41,6 +41,9 @@ A folder in your Documents folder, `site-optimization/links/<site>-<date>/`, wit
 | `<site>-crawl-<date>.csv` | Every link the scan found, one row for each page it is on. |
 | `crawl-summary.json` | What the scan read and what it skipped. |
 
+A second check of the same site on the same day goes in a new folder ending in `-2`, so the
+first one's report is kept.
+
 The report sorts links by what you can do. "Fix once" holds a broken link that sits in a
 [menu](../glossary.md) or [widget](../glossary.md) on many pages, where one change fixes
 every page. "Fix these" holds broken links in page content. "Check these yourself" holds

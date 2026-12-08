@@ -96,6 +96,34 @@ ctx = L.Context(PROFILE)
 site = L.Site(S, PROFILE)
 
 
+# A second run the same day gets its own folder, and the PDF check its own files, so the
+# first run's report survives for comparison.
+import sclib, datetime as _dt
+from sclib import pdf as P
+_home = tempfile.mkdtemp()
+_old_home = os.environ.get("HOME")
+os.environ["HOME"] = _home
+try:
+    first = sclib.run_folder("checkups", "dept-2026-12-08")
+    os.makedirs(first)
+    check(sclib.run_folder("checkups", "dept-2026-12-08") == first, "an empty folder was not reused")
+    open(os.path.join(first, "findings.json"), "w").close()
+    second = sclib.run_folder("checkups", "dept-2026-12-08")
+    check(second == first + "-2", "a second run the same day would write into the first run's folder: %s" % second)
+    os.makedirs(second)
+    open(os.path.join(second, "findings.json"), "w").close()
+    check(sclib.run_folder("checkups", "dept-2026-12-08") == first + "-3", "a third run did not get -3")
+    _pdfs = os.path.join(_home, "pdfs")
+    _two = [P.triage(b"%PDF-1.4\nnot really a pdf", n, n) for n in ("a.pdf", "b.pdf")]
+    r1 = P.write_reports(_two, _pdfs, date=_dt.date(2026, 12, 8))
+    r2 = P.write_reports(_two, _pdfs, date=_dt.date(2026, 12, 8))
+    check(r1["report"] != r2["report"] and os.path.exists(r1["report"]),
+          "a second PDF check the same day overwrote the first one's report")
+finally:
+    os.environ["HOME"] = _old_home
+    shutil.rmtree(_home, ignore_errors=True)
+
+
 def decide(url, text="link", status="404 not found"):
     item = {"url": url, "page": PAGE, "text": text, "status": status, "redirect": ""}
     return L.decide(item, site, FakeChecker(site, None, ctx.tables))

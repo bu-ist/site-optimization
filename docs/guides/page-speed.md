@@ -43,6 +43,9 @@ A folder in your Documents folder, `site-optimization/speed/<site>-<date>/`, wit
 | `<site>-speed-<date>.xlsx` | A workbook: one row per page, every item, and each page's fifteen largest files. |
 | `speed.json` | The same results in the form Claude reads. |
 
+A second check of the same site on the same day goes in a new folder ending in `-2`, so the
+first one's report is kept.
+
 Part of `speed.json` for one deliberately heavy test page. The address was replaced with an
 example one, the lines were wrapped and most fields were left out. Nothing else was changed.
 

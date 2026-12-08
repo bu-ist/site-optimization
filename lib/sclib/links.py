@@ -40,7 +40,7 @@ import urllib.request
 from html import escape
 from html.parser import HTMLParser
 
-from . import VERSION, PROJECT_URL, default_out
+from . import VERSION, PROJECT_URL, run_folder
 from . import checkup as ck
 from . import crawl as web
 from . import profiles
@@ -1308,8 +1308,8 @@ def _fetcher(site, ctx, args, log):
 
 
 def _out_dir(args, site):
-    return os.path.abspath(os.path.expanduser(args.out)) if args.out else os.path.join(
-        default_out("links"), "%s-%s" % (web.site_slug(site.url), datetime.date.today().isoformat()))
+    return os.path.abspath(os.path.expanduser(args.out)) if args.out else run_folder(
+        "links", "%s-%s" % (web.site_slug(site.url), datetime.date.today().isoformat()))
 
 
 def _crawl(args, site, ctx, fetcher, out_dir, log):

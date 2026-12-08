@@ -21,7 +21,7 @@ import time
 import urllib.parse
 from html import escape
 
-from . import LIB, PAGE_CHECKS_JS, VERSION, default_out, profiles
+from . import LIB, PAGE_CHECKS_JS, VERSION, profiles, run_folder
 from . import chrome as browser
 from . import crawl as web
 from .xlsx import BOLD, TITLE, Link, Styled, write_xlsx
@@ -613,7 +613,7 @@ def _finish(site, records, args, runs, product):
         if not r["error"]:
             r.setdefault("totals", totals(r))
     meta = {"date": datetime.date.today(), "runs": runs, "browser": product}
-    out = args.out or os.path.join(default_out("speed"), "%s-%s" % (web.site_slug(site), meta["date"].isoformat()))
+    out = args.out or run_folder("speed", "%s-%s" % (web.site_slug(site), meta["date"].isoformat()))
     html_path, xlsx_path = write_reports(site, records, items, meta, out)
     done = [r for r in records if not r["error"]]
     print("Pages measured: %d%s" % (len(done), ", %d failed" % (len(records) - len(done)) if len(done) != len(records) else ""))

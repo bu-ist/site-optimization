@@ -3,13 +3,13 @@ name: page-check
 description: >-
   Check one web page, or a draft before it is published, for accessibility problems, and help
   fix them one at a time. Also writes accessible HTML to paste into a page (a table, a list,
-  an accordion): load this before writing markup for a web page. Opens the page in the
-  person's own Chrome or Edge, runs axe-core and content checks, and says what is wrong,
-  where, why it matters and which WordPress editor control fixes it, most harmful first. Ends
-  with a short manual check of what no tool can see (keyboard, zoom, captions). Use when
-  someone says "check this page for accessibility", "is this page accessible", asks what a result from WAVE, axe, Lighthouse or Siteimprove on a page means,
-  "check my draft before I publish", "is this table OK", "is this heading or link OK", or
-  pastes HTML or block markup to review. Not: the whole site (site-checkup), writing image
+  an accordion): load this before writing markup for a web page. Opens the page in Chrome or
+  Edge, runs axe-core and content checks, and says what is wrong, where, why it matters and
+  which WordPress editor control fixes it, most harmful first. Use when someone says "check
+  this page for accessibility", "is this page accessible", "check my draft before I publish",
+  "look at this before it goes live", asks what an icon or error from WAVE, axe, Lighthouse or
+  Siteimprove on a page means, asks "is this table, heading or link OK", or pastes HTML or
+  block markup to review, however short. Not: the whole site (site-checkup), writing image
   descriptions (alt-text), PDFs (pdf-check), broken links (broken-links), slow pages
   (page-speed), what the law or a standard requires (accessibility-rules).
 license: GPL-3.0-or-later

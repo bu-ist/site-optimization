@@ -1393,7 +1393,7 @@ def cmd_inventory(a):
     if a.out and a.out.lower().endswith(".json"):
         out_path = a.out
     else:
-        out_path = os.path.join(a.out or os.path.join(sclib.default_out("alt-text"), "%s-%s" % (
+        out_path = os.path.join(a.out or sclib.run_folder("alt-text", "%s-%s" % (
             web.site_slug(site), datetime.date.today().isoformat())), "inventory.json")
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     guard_site(site)

@@ -26,7 +26,7 @@ import urllib.parse
 import zlib
 from html import escape
 
-from . import AXE_JS, AXE_RUN_JS, PAGE_CHECKS_JS, VERSION, PROJECT_URL, default_out
+from . import AXE_JS, AXE_RUN_JS, PAGE_CHECKS_JS, VERSION, PROJECT_URL, run_folder
 from . import catalog as cat
 from . import chrome as browser
 from . import crawl as web
@@ -750,6 +750,10 @@ def reading_issues(items):
 
 
 def edit_hint(group):
+    team = [i for i in group["items"] if i.get("bucket") == TEAM and i.get("reason")]
+    if team:
+        return "%s Pass it to %s; editing a page will not change it." % (
+            team[0]["reason"], team[0].get("owner") or "whoever maintains the site")
     kinds = {i["kind"] for i in group["items"]}
     if any(i.get("sitewide") for i in group["items"]):
         kind = next(i["kind"] for i in group["items"] if i.get("sitewide"))
@@ -986,7 +990,8 @@ def findings_json(ctx, site, items, records, pdfs, summary):
         return {"title": g["title"], "check": g["check"], "standard": g["standard"], "harm": g["harm"],
                 "score": g["score"], "pages": len(g["pages"]), "places": len(g["items"]), "why": g["why"],
                 "fix": g["fix"], "ask": g["ask"], "requirement": g.get("requirement") or "",
-                "where_to_edit": edit_hint(g), "example_pages": g["pages"][:5]}
+                "where_to_edit": edit_hint(g), "parts": sorted({i["where"] for i in g["items"] if i.get("where")}),
+                "example_pages": g["pages"][:5]}
     keep = ("page", "check", "title", "bucket", "required", "standard", "harm", "where", "kind", "text", "detail",
             "selector", "html", "fix", "ask", "reason", "owner", "rule", "sitewide", "group_pages", "pdf")
     return {"tool": "site-optimization", "version": VERSION, "site": site, "date": summary["date"].isoformat(),
@@ -1096,7 +1101,7 @@ def cmd_scan(args):
     ok, why = web.probe(site, ctx.profile)
     if not ok:
         sys.exit(why)
-    out_dir = args.out or os.path.join(default_out("checkups"), "%s-%s" % (web.site_slug(site), datetime.date.today().isoformat()))
+    out_dir = args.out or run_folder("checkups", "%s-%s" % (web.site_slug(site), datetime.date.today().isoformat()))
     os.makedirs(out_dir, exist_ok=True)
     log("Checking %s, up to %d pages" % (site, args.max_pages))
     robots = web.Robots(site, ignore=args.ignore_robots)

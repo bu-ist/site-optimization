@@ -43,6 +43,9 @@ A folder in your Documents folder, `site-optimization/checkups/<site>-<date>/`, 
 | `items.jsonl` | Every single finding, one to a line, for Claude to search. |
 | `pages.jsonl` | The raw result for each page. Claude can rebuild the report from it. |
 
+A second check of the same site on the same day goes in a new folder ending in `-2`, so the
+first one's report is kept.
+
 The report has five groups. "Fix first" holds the problems that break the standard, most
 harmful first. "Questions" holds what only you can decide, such as whether an image is
 decoration. "Worth fixing" and "Easier reading" are good practice and advice, never failures.
