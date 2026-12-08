@@ -388,6 +388,7 @@ def other_sites(h, nth):
 EXT = Server(other_sites)
 
 PAGE_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>%(title)s</title>
+<link rel="canonical" href="%(canonical)s">
 <!--[if lt IE 9]><script src="/ie.js"></script><![endif]-->
 </head><body>
 <header role="banner"><nav aria-label="Main"><ul class="menu">
@@ -419,7 +420,8 @@ HOME = """
 """
 PAGES = {
     "/": ("Home", HOME),
-    "/about/": ("About", '<p>Back to the <a href="/">home page</a>. Meet the <a href="/staff/">staff</a>.</p>'),
+    "/about/": ("About", '<p>Back to the <a href="/">home page</a>. Meet the <a href="/staff/">staff</a>. '
+                         'Read <a href="/history/?nb=1">how we began</a>.</p>'),
     "/staff/": ("Staff", '<p>Our staff and <a href="/old-history/">our history</a>.</p>'),
     "/history/": ("History", '<p>The <a href="/history-gone/">founding letter</a>.</p>'),
     "/cal/": ("Calendar", "<p>%s</p>" % " ".join('<a href="/cal/?month=%d">Month %d</a>' % (m, m) for m in range(1, 9))),
@@ -454,11 +456,14 @@ def the_site(h, nth):
         return html("Sorry, you are not allowed to preview drafts.", 403)
     if path == "/media/ok.gif":
         return 200, {"Content-Type": "image/gif"}, "GIF89a"
+    if path == "/history/?nb=1":   # WordPress answers ?nb=1 with the page itself, canonical link and all
+        path = "/history/"
     if path in PAGES:
         title, body = PAGES[path]
         if path.startswith("/slow/"):
             return html("<html><body><main>%s</main></body></html>" % body)
-        return html(PAGE_HTML % {"title": title, "body": body % {"ext": EXT.base} if path == "/" else body, "ext": EXT.base})
+        return html(PAGE_HTML % {"title": title, "body": body % {"ext": EXT.base} if path == "/" else body, "ext": EXT.base,
+                                 "canonical": path})
     return html("<html><body><h1>Page not found</h1></body></html>", 404)
 
 
@@ -626,6 +631,9 @@ check(contacted == {"127.0.0.1"}, "the scan contacted another host: %r" % (conta
 on_pages = {r["On page"] for r in CSV}
 check(BASE + "old-history/" not in on_pages and BASE + "history/" in on_pages,
       "a page was named by the address that redirects to it: %r" % sorted(p for p in on_pages if "history" in p))
+# --- and one reached with a query string by its canonical address, read once
+check(not [p for p in on_pages if "?nb=1" in p] and len([r for r in CSV if r["url"].endswith("/history-gone/")]) == 1,
+      "a page reached as ?nb=1 was read as a page of its own: %r" % sorted(r["On page"] for r in CSV if r["url"].endswith("/history-gone/")))
 
 # --- --max-pages counts pages read: missing pages and redirects requested on the way do not use it up
 check(len(CRAWL["page_list"]) > pages_read, "the fixture site no longer has addresses that are not pages")

@@ -75,6 +75,8 @@ if sys.argv[2] == "bu":
 urls = [r["url"] for r in (json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[1]), "pages.jsonl"), encoding="utf-8")) if "url" in r]
 check(not [u for u in urls if u.endswith("/about")] and len(urls) == len(set(urls)),
       "a page was checked twice or named by an address that redirects to it: %r" % sorted(urls))
+# "/clean/?nb=1" names "/clean/" as its canonical address, as WordPress does: it is that page.
+check(not [u for u in urls if "?" in u], "a page reached with a query string was checked as a page of its own: %r" % [u for u in urls if "?" in u])
 sys.exit(bad)
 PY
 done

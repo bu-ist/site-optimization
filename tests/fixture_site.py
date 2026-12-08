@@ -24,6 +24,7 @@ HEAD = """<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>%(title)s | Fixture Department</title>
+<link rel="canonical" href="/%(path)s">
 <style>
 body{margin:0;font:16px/1.5 sans-serif;color:#111;background:#fff}
 header,footer,main,aside{padding:12px 20px} a{color:#0b4f9e} nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:24px}
@@ -70,7 +71,7 @@ PAGES = {
   <div class="wp-block-carousel carousel"><p>Slide one</p><p>Slide two</p></div>
   <h2>News</h2>
   <p>Applications for next year open in the fall. Some courses are taught with
-  <a href="/goes-away/">our partner school</a>.</p>
+  <a href="/goes-away/">our partner school</a>. Plan <a href="/clean/?nb=1">your visit</a>.</p>
 """, [("motion-carousel", "check")]),
 
     "about/": ("About", """
@@ -201,7 +202,7 @@ def build(root):
         d = os.path.join(root, path)
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as fh:
-            fh.write((HEAD + body + FOOT) % {"title": title, "png": PNG})
+            fh.write((HEAD + body + FOOT) % {"title": title, "png": PNG, "path": path})
     with open(os.path.join(root, "robots.txt"), "w", encoding="utf-8") as fh:
         fh.write(ROBOTS)
     os.makedirs(os.path.join(root, "media"), exist_ok=True)

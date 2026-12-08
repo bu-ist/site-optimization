@@ -214,8 +214,9 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True,
     """One page: load, audit, measure at phone width, then load again to confirm.
 
     With `read` (the page addresses already checked) and `start`, a page reached through a
-    redirect is named by where it ends up, and one that ends up at a page already checked is
-    marked `duplicate` and not checked again."""
+    redirect is named by where it ends up, a page reached with a query string by its canonical
+    address, and one that ends up at a page already checked is marked `duplicate` and not
+    checked again."""
     visit = visit or url
     t0 = time.time()
     rec = {"url": url, "error": "", "status": 0}
@@ -238,6 +239,13 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True,
                 return rec
             elif read is not None and start:
                 landed = web.clean_page_url(res["url"], start, None, keep_query=True)
+                # An address with a query string whose canonical link names another page of the
+                # site (WordPress's ?nb=1, tracking or sort parameters) is that page, not a new one.
+                canonical = ((res.get("page") or {}).get("page") or {}).get("canonical") or ""
+                if landed and canonical and urllib.parse.urlsplit(landed).query:
+                    named = web.clean_page_url(canonical, start, None, keep_query=True)
+                    if named and named != landed:
+                        landed = named
                 if landed and landed != rec["url"]:
                     rec["url"], rec["asked"] = landed, url
                 if landed in read:
