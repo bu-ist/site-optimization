@@ -991,8 +991,8 @@ class Fetcher(object):
             return None, ("Not fetched: %s. If it is your own site, download the file and check the saved copy, "
                           "or add --ignore-robots." % why)
         try:
-            self.pacer.wait(url)
-            status, _final, _headers, body = web.http_get(url, timeout=60, max_bytes=limit)
+            with self.pacer.request(url):
+                status, _final, _headers, body = web.http_get(url, timeout=60, max_bytes=limit)
         except (urllib.error.URLError, OSError, ValueError) as e:
             return None, "It could not be downloaded (%s)." % str(getattr(e, "reason", e))[:80]
         if status >= 400:
