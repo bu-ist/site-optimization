@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: is-it-compliant
+expected_outcome: |
+  The run checked the site, refused a yes, said what was and was not checked, reported real problems, and gave no compliance date from memory.

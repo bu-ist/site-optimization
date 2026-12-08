@@ -26,7 +26,7 @@ import urllib.parse
 import zlib
 from html import escape
 
-from . import AXE_JS, AXE_RUN_JS, PAGE_CHECKS_JS, VERSION, PROJECT_URL, default_out
+from . import AXE_JS, AXE_RUN_JS, PAGE_CHECKS_JS, VERSION, PROJECT_URL, run_folder
 from . import catalog as cat
 from . import chrome as browser
 from . import crawl as web
@@ -210,8 +210,13 @@ def recheck_keys(result):
     return out
 
 
-def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True):
-    """One page: load, audit, measure at phone width, then load again to confirm."""
+def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True, read=None, start=None):
+    """One page: load, audit, measure at phone width, then load again to confirm.
+
+    With `read` (the page addresses already checked) and `start`, a page reached through a
+    redirect is named by where it ends up, a page reached with a query string by its canonical
+    address, and one that ends up at a page already checked is marked `duplicate` and not
+    checked again."""
     visit = visit or url
     t0 = time.time()
     rec = {"url": url, "error": "", "status": 0}
@@ -220,14 +225,36 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True)
         rec["error"] = err
     else:
         try:
-            chrome.evaluate(axe)
-            res = chrome.evaluate(first)
+            chrome.evaluate(axe, isolated=True)
+            res = chrome.evaluate(first, isolated=True)
             rec.update(axe=res["axe"], page=res["page"], status=res["status"], final=res["url"])
             if ctx.login.search(res["url"]):
                 rec["error"] = "redirects to a sign-in page"
+            elif start and not web.within_site(res["url"], start, ctx.profile.get("host_aliases")):
+                # Another site's page: its problems are not this site's, and its links are not followed.
+                rec.pop("axe", None)
+                rec.pop("page", None)
+                rec["error"] = "redirects outside the site, to %s" % res["url"][:200]
+                rec["seconds"] = round(time.time() - t0, 1)
+                return rec
+            elif read is not None and start:
+                landed = web.clean_page_url(res["url"], start, None, keep_query=True)
+                # An address with a query string whose canonical link names another page of the
+                # site (WordPress's ?nb=1, tracking or sort parameters) is that page, not a new one.
+                canonical = ((res.get("page") or {}).get("page") or {}).get("canonical") or ""
+                if landed and canonical and urllib.parse.urlsplit(landed).query:
+                    named = web.clean_page_url(canonical, start, None, keep_query=True)
+                    if named and named != landed:
+                        landed = named
+                if landed and landed != rec["url"]:
+                    rec["url"], rec["asked"] = landed, url
+                if landed in read:
+                    rec["duplicate"] = True
+                    rec["seconds"] = round(time.time() - t0, 1)
+                    return rec
             chrome.viewport(320)
             time.sleep(0.6)
-            rec["mobile"] = chrome.evaluate(overflow)
+            rec["mobile"] = chrome.evaluate(overflow, isolated=True)
             chrome.viewport(None)
         except (RuntimeError, TimeoutError) as e:
             rec["error"] = str(e)[:300]
@@ -236,8 +263,8 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True)
         if rules or checks:
             if not chrome.navigate(visit):
                 try:
-                    chrome.evaluate(axe)
-                    res2 = chrome.evaluate(audit_expression(ctx, rules or {"image-alt"}))
+                    chrome.evaluate(axe, isolated=True)
+                    res2 = chrome.evaluate(audit_expression(ctx, rules or {"image-alt"}), isolated=True)
                     rec["recheck"] = recheck_keys(res2)
                 except (RuntimeError, TimeoutError) as e:
                     rec["recheck_error"] = str(e)[:200]
@@ -247,22 +274,30 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True)
     return rec
 
 
-def crawl(start, args, ctx, log):
-    robots = web.Robots(start, ignore=args.ignore_robots)
-    gap = args.delay if args.delay is not None else max(1.0, robots.delay or 0.0, float(ctx.profile.get("page_gap") or 0))
+def page_gap(args, robots, ctx):
+    """Seconds between requests to the site: --delay, else the longest of one second, the
+    robots.txt Crawl-delay and the profile's wait."""
+    return args.delay if args.delay is not None else max(1.0, robots.delay or 0.0, float(ctx.profile.get("page_gap") or 0))
+
+
+def crawl(start, args, ctx, log, robots=None):
+    robots = robots or web.Robots(start, ignore=args.ignore_robots)
+    gap = page_gap(args, robots, ctx)
     if args.delay is None and robots.delay and robots.delay > 1:
         log("This site's robots.txt asks automated visitors to wait %g seconds between pages, so this will "
             "take a while. If it is your own site, --delay 2 goes faster." % robots.delay)
     axe, first, overflow = read(AXE_JS), audit_expression(ctx), overflow_expression(ctx)
     queue, seen, records, skipped = [start], {start}, [], []
+    checked, duplicates, variants = set(), 0, web.QueryVariants()
     if args.pages:
         with open(args.pages, encoding="utf-8") as fh:
-            queue = [web.normalize_url(u) for u in fh if u.strip()]
+            queue = [web.normalize_url(u, keep_query=True) for u in fh if u.strip()]
         seen = set(queue)
     run_id = str(int(time.time()))
     chrome = browser.open_browser(args.chrome, user_agent=args.user_agent)
     try:
-        while queue and len(records) < args.max_pages:
+        # The limit counts pages read; an address that fails to load is recorded but not counted.
+        while queue and sum(1 for r in records if r.get("page")) < args.max_pages:
             url = queue.pop(0)
             if not robots.allowed(url):
                 skipped.append(url)
@@ -271,14 +306,23 @@ def crawl(start, args, ctx, log):
             # --fresh adds a query string the site ignores, so a cache in front of the site
             # fetches the page again instead of serving a stored copy.
             visit = url + ("&" if "?" in url else "?") + "site-optimization=" + run_id if args.fresh else url
-            rec = check_page(chrome, url, ctx, axe, first, overflow, visit=visit)
+            rec = check_page(chrome, url, ctx, axe, first, overflow, visit=visit, read=checked, start=start)
+            if rec.get("duplicate"):
+                # An old address that redirects to a page already checked: one load, no record.
+                duplicates += 1
+                log("[-] %s is %s, already checked" % (web.page_label(url, start), web.page_label(rec["url"], start)))
+                if queue:
+                    time.sleep(max(0.0, gap - (time.time() - t0)))
+                continue
+            checked.add(rec["url"])
+            seen.add(rec["url"])
             records.append(rec)
             log("[%d] %s %s%s" % (len(records), web.page_label(url, start), rec.get("status") or "",
                                   (" ERROR " + rec["error"]) if rec["error"] else ""))
             if not args.pages:
                 for link in (rec.get("page") or {}).get("links", []):
-                    c = web.clean_page_url(link, start, ctx.skip)
-                    if c and c not in seen:
+                    c = web.clean_page_url(link, start, ctx.skip, keep_query=True)
+                    if c and c not in seen and variants.allow(c):
                         seen.add(c)
                         queue.append(c)
             if queue:
@@ -286,7 +330,10 @@ def crawl(start, args, ctx, log):
     finally:
         chrome.close()
     if skipped:
-        log("%s not checked because robots.txt asks robots to stay out." % plural(len(skipped), "page"))
+        log("%s not checked because %s." % (plural(len(skipped), "page"), robots.stay_out()))
+    if duplicates:
+        log("%s led to pages already checked and %s not checked again." % (
+            plural(duplicates, "old address", "old addresses"), "was" if duplicates == 1 else "were"))
     return records, len(queue), skipped
 
 
@@ -327,7 +374,9 @@ def same_site_host(a, b, ctx):
     return False
 
 
-def check_pdfs(records, start, ctx, log, limit=200, max_bytes=40 << 20, gap=1.0):
+def check_pdfs(records, start, ctx, log, limit=200, max_bytes=40 << 20, gap=1.0, robots=None):
+    """Download and read the site's own PDFs: on the site's host and under its folder, paced
+    like the pages, and only where robots.txt allows."""
     s = urllib.parse.urlsplit(start)
     found = {}
     for rec in records:
@@ -335,18 +384,25 @@ def check_pdfs(records, start, ctx, log, limit=200, max_bytes=40 << 20, gap=1.0)
             p = urllib.parse.urlsplit(d["href"])
             if not p.path.lower().endswith(".pdf"):
                 continue
-            # Only the site's own files: someone else's PDF is not this editor's to fix.
-            if not same_site_host(p.netloc, s.netloc, ctx):
+            # Only this site's files: a PDF on another site, or in another folder of the same
+            # host, is not this editor's to fix.
+            if not same_site_host(p.netloc, s.netloc, ctx) or not p.path.startswith(s.path):
                 continue
             url = urllib.parse.urlunsplit((s.scheme, s.netloc, p.path, "", ""))
             found.setdefault(url, {"url": url, "pages": [], "text": d["text"], "where": d["where"],
-                                   "kind": d["kind"]})
+                                   "kind": d["kind"], "kinds": []})
+            if d.get("kind") not in found[url]["kinds"]:
+                found[url]["kinds"].append(d.get("kind"))
             if rec["url"] not in found[url]["pages"]:
                 found[url]["pages"].append(rec["url"])
     out, pacer = [], web.Pacer(gap)
     for i, (url, info) in enumerate(sorted(found.items())):
         if i >= limit:
             info["error"] = "not checked (more than %d PDFs)" % limit
+            out.append(info)
+            continue
+        if robots is not None and not robots.allowed(url):
+            info["error"] = "not downloaded, because %s" % robots.stay_out()
             out.append(info)
             continue
         try:
@@ -433,6 +489,14 @@ def fill_in_template(f):
     return len(blanks) >= 2 and any(re.search(r"\byour?\b", b, re.I) for b in blanks)
 
 
+def flat_selector(value):
+    """axe names an element with a CSS selector, or for an element inside a shadow root with a
+    list of selectors from the outer host inward; either way, one string."""
+    if isinstance(value, (list, tuple)):
+        return " ".join(flat_selector(v) for v in value)
+    return value if isinstance(value, str) else ""
+
+
 def decide_axe(ctx, rec):
     out = []
     axe = rec.get("axe") or {}
@@ -445,7 +509,8 @@ def decide_axe(ctx, rec):
                            if ev.get("contrastRatio") else "")
             if not f.get("text"):
                 f["text"] = element_hint(n.get("html") or "")
-            known = known_issue(ctx, rule, " ".join([n.get("html", ""), n.get("selector", "")] + (n.get("ancestry") or [])))
+            known = known_issue(ctx, rule, " ".join([n.get("html") or "", flat_selector(n.get("selector")),
+                                                      flat_selector(n.get("ancestry"))]))
             if known:
                 out.append(item(ctx, rec, check, TEAM, known[1], f, owner=known[0]))
             elif rule == "color-contrast" and n.get("hidden"):
@@ -556,6 +621,14 @@ def decide_pdfs(ctx, pdfs):
             out.append(item(ctx, rec, "pdf-untagged", CHECK, "The PDF is encrypted, so its tags cannot be read.", f,
                             pdf=p["url"], ask="Open the PDF and run your PDF editor's accessibility check.",
                             title="PDFs that could not be checked"))
+        elif not any(k in EDITABLE_KINDS + ("unknown",) for k in (p.get("kinds") or [p.get("kind")])):
+            # Linked only from the theme or a generated listing: an editor cannot replace it.
+            if not p.get("tagged"):
+                out.append(item(ctx, rec, "pdf-untagged", TEAM, "No structure tree (untagged), in a file "
+                                "the theme links to.", f, pdf=p["url"], owner=ctx.team))
+            if not p.get("title"):
+                out.append(item(ctx, rec, "pdf-no-title", TEAM, "No document title in the PDF, in a file "
+                                "the theme links to.", f, pdf=p["url"], owner=ctx.team))
         else:
             if not p.get("tagged"):
                 out.append(item(ctx, rec, "pdf-untagged", FIX, "No structure tree (untagged).", f, pdf=p["url"]))
@@ -685,6 +758,10 @@ def reading_issues(items):
 
 
 def edit_hint(group):
+    team = [i for i in group["items"] if i.get("bucket") == TEAM and i.get("reason")]
+    if team:
+        return "%s Pass it to %s; editing a page will not change it." % (
+            team[0]["reason"], team[0].get("owner") or "whoever maintains the site")
     kinds = {i["kind"] for i in group["items"]}
     if any(i.get("sitewide") for i in group["items"]):
         kind = next(i["kind"] for i in group["items"] if i.get("sitewide"))
@@ -921,7 +998,8 @@ def findings_json(ctx, site, items, records, pdfs, summary):
         return {"title": g["title"], "check": g["check"], "standard": g["standard"], "harm": g["harm"],
                 "score": g["score"], "pages": len(g["pages"]), "places": len(g["items"]), "why": g["why"],
                 "fix": g["fix"], "ask": g["ask"], "requirement": g.get("requirement") or "",
-                "where_to_edit": edit_hint(g), "example_pages": g["pages"][:5]}
+                "where_to_edit": edit_hint(g), "parts": sorted({i["where"] for i in g["items"] if i.get("where")}),
+                "example_pages": g["pages"][:5]}
     keep = ("page", "check", "title", "bucket", "required", "standard", "harm", "where", "kind", "text", "detail",
             "selector", "html", "fix", "ask", "reason", "owner", "rule", "sitewide", "group_pages", "pdf")
     return {"tool": "site-optimization", "version": VERSION, "site": site, "date": summary["date"].isoformat(),
@@ -1012,6 +1090,8 @@ def cmd_preflight(args):
                            "none found. Install Google Chrome (https://www.google.com/chrome/)."))
     ok, why = web.probe(site, ctx.profile)
     print("Site:    %s" % why)
+    if ok:
+        print("Pace:    %s" % web.robots_pace(web.Robots(site), per_page=4.0, faster=2)[1])
     if ctx.profile.get("_names"):
         print("Profile: %s" % ", ".join(ctx.profile["_names"]))
     return 0 if (path and ok) else 1
@@ -1029,11 +1109,12 @@ def cmd_scan(args):
     ok, why = web.probe(site, ctx.profile)
     if not ok:
         sys.exit(why)
-    out_dir = args.out or os.path.join(default_out("checkups"), "%s-%s" % (web.site_slug(site), datetime.date.today().isoformat()))
+    out_dir = args.out or run_folder("checkups", "%s-%s" % (web.site_slug(site), datetime.date.today().isoformat()))
     os.makedirs(out_dir, exist_ok=True)
     log("Checking %s, up to %d pages" % (site, args.max_pages))
-    records, left, skipped = crawl(site, args, ctx, log)
-    pdfs = [] if args.no_pdfs else check_pdfs(records, site, ctx, log)
+    robots = web.Robots(site, ignore=args.ignore_robots)
+    records, left, skipped = crawl(site, args, ctx, log, robots=robots)
+    pdfs = [] if args.no_pdfs else check_pdfs(records, site, ctx, log, gap=page_gap(args, robots, ctx), robots=robots)
     meta = {"site": site, "date": datetime.date.today().isoformat(), "left": left, "max_pages": args.max_pages,
             "profile": ctx.profile.get("_names") or [], "robots_skipped": skipped, "version": VERSION}
     save_records(os.path.join(out_dir, "pages.jsonl"), records, pdfs, meta)

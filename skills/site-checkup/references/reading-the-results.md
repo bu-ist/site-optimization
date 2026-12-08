@@ -44,7 +44,8 @@ kind of problem:
 | `why` | Who it affects and how. |
 | `fix` | What to do, naming the editor control. |
 | `ask` | The question to put to the person, for entries in `questions`. |
-| `where_to_edit` | Set when every occurrence is in the same kind of place, such as a menu. When some are in a menu or widget and others in page content, it says how many are in each. |
+| `where_to_edit` | Set when every occurrence is in the same kind of place, such as a menu. When some are in a menu or widget and others in page content, it says how many are in each. In `web_team`, it says which part of the site the theme or a plugin writes and who to pass it to: the same title can appear in `fix_first` for the editor's own images and in `web_team` for the theme's. |
+| `parts` | The parts of the page it was found in, such as "Site footer". |
 | `example_pages` | Up to five pages that have it. |
 
 ## items.jsonl

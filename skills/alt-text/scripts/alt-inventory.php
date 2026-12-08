@@ -21,8 +21,12 @@
  *   status=publish           post statuses, comma-separated (default publish)
  *   limit=0 offset=0         page through very large sites
  *
- * Output is JSON between the markers @@ALT-JSON-BEGIN@@ and @@ALT-JSON-END@@, so PHP notices
- * printed by plugins on the same stream do not corrupt it. Nothing is written to the site.
+ * A password-protected post's images are listed without the text around them (heading,
+ * caption, link text and the text before and after are empty).
+ *
+ * Output is JSON between the markers @@ALT-JSON-BEGIN@@ and @@ALT-JSON-END@@, each on a line
+ * of its own, so PHP notices printed by plugins on the same stream do not corrupt it. Nothing
+ * is written to the site.
  *
  * Works on WordPress 5.8 (PHP 7.4) and later.
  */
@@ -206,6 +210,9 @@ $alt_text_inventory = static function ( $args ) {
 				continue;
 			}
 			$content = (string) $post->post_content;
+			// A password-protected post's text is for those who have the password: its images
+			// are listed, with none of the text around them.
+			$locked = '' !== (string) $post->post_password;
 			$page    = array(
 				'post_id'      => (int) $post_id,
 				'post_type'    => $post->post_type,
@@ -300,11 +307,11 @@ $alt_text_inventory = static function ( $args ) {
 						'library_alt'        => $aid ? $library_alt( $aid ) : null,
 						'title_attr'         => isset( $attrs['title'] ) ? html_entity_decode( $attrs['title']['value'], ENT_QUOTES, 'UTF-8' ) : null,
 						'link_href'          => $link_href,
-						'link_text'          => $link_text,
-						'caption'            => $caption,
-						'heading'            => $heading,
-						'text_before'        => mb_substr( $plain( $before ), -300 ),
-						'text_after'         => mb_substr( $plain( $after ), 0, 300 ),
+						'link_text'          => $locked ? '' : $link_text,
+						'caption'            => $locked ? '' : $caption,
+						'heading'            => $locked ? '' : $heading,
+						'text_before'        => $locked ? '' : mb_substr( $plain( $before ), -300 ),
+						'text_after'         => $locked ? '' : mb_substr( $plain( $after ), 0, 300 ),
 						'block'              => $block,
 						'alt_in_block_attrs' => $alt_in_block_attrs,
 					);
@@ -345,9 +352,9 @@ $alt_text_inventory = static function ( $args ) {
 								'caption'       => $plain( wp_get_attachment_caption( $aid ) ),
 								'link_href'     => 'none' === $glink ? null : ( 'file' === $glink ? (string) wp_get_attachment_url( $aid ) : (string) get_attachment_link( $aid ) ),
 								'link_text'     => '',
-								'heading'       => $g_heading,
-								'text_before'   => mb_substr( $plain( $g_before ), -300 ),
-								'text_after'    => mb_substr( $plain( $g_after ), 0, 300 ),
+								'heading'       => $locked ? '' : $g_heading,
+								'text_before'   => $locked ? '' : mb_substr( $plain( $g_before ), -300 ),
+								'text_after'    => $locked ? '' : mb_substr( $plain( $g_after ), 0, 300 ),
 							);
 						}
 					}
@@ -370,7 +377,7 @@ $alt_text_inventory = static function ( $args ) {
 						'alt'           => $lib,
 						'library_alt'   => $lib,
 						'caption'       => $plain( wp_get_attachment_caption( $thumb ) ),
-						'text_after'    => mb_substr( $plain( $content ), 0, 300 ),
+						'text_after'    => $locked ? '' : mb_substr( $plain( $content ), 0, 300 ),
 					);
 				}
 			}

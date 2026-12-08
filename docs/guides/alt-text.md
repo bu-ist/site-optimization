@@ -45,6 +45,9 @@ A folder in your Documents folder, `site-optimization/alt-text/<site>-<date>/`. 
 | The workbook with the same name | The same entries as a spreadsheet, to share the work out. |
 | `decisions.json` | The record of each decision. Keep it. A later count uses it. |
 
+A second check of the same site on the same day goes in a new folder ending in `-2`, so the
+first one's report is kept.
+
 The line the listing prints, from a run on a small test site:
 
 ```

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: reduce-other-crawler
+expected_outcome: |
+  The run re-checked another tool's export, dropped the links that work, named the real broken ones with their pages, and did not call the server error broken.

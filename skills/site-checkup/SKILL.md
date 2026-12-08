@@ -32,7 +32,9 @@ downloaded.
 It opens each page in a browser with no window, signed in to nothing, and looks at it the way
 a visitor's browser would. It only reads. It never signs in, fills in a form, or changes
 anything on the site. It tells the site who it is, obeys the site's robots.txt, and waits
-between pages.
+between pages. A page reached through a redirect, or through an address with a query string
+whose canonical link names another page (WordPress's `?nb=1`), is checked once, under the
+address it ends up at.
 
 Each page is checked with axe-core (the rule set most accessibility tools share) and with
 checks for the content mistakes editors make most. Anything an editor could fix is confirmed
@@ -54,14 +56,20 @@ keyboard, or whether it makes sense read aloud. Every report says so, and so sho
    python3 "${CLAUDE_SKILL_DIR}/scripts/checkup.py" doctor https://www.example.edu/department/
    ```
 
-   Each line starts with `ok` or `missing`. If something is missing, tell the person what the
+   Each line starts with `ok`, `missing` or `note`. If something is missing, tell the person what the
    line says to do and stop until it is done. If the site answers with a sign-in page, the
    site is not public and there is nothing a visitor's check can read.
 
-3. Run the checkup. Say that it has started and roughly how long it will take: about four
-   seconds a page, so a site of a hundred pages takes six or seven minutes. If the script
-   prints that the site's robots.txt asks for a longer wait between pages, pass that on; it
-   can mean an hour for a large site. Run it in the background if you can.
+3. Before starting, look for a `note` line from step 2 about robots.txt. When the site asks
+   automated visitors to wait between pages, it says how long that makes the checkup (a wait
+   of 15 seconds makes 400 pages take over an hour and a half). Tell the person, and ask
+   whether the site is theirs; if it is, pass `--delay 2`. If the person knows the site has
+   more than 150 pages, pass `--max-pages` above that number. Settle both now: changing them
+   later means starting again.
+
+   Run the checkup. Say that it has started and roughly how long it will take: about four
+   seconds a page without a long delay, so a site of a hundred pages takes six or seven
+   minutes. Run it in the background if you can.
 
    ```
    python3 "${CLAUDE_SKILL_DIR}/scripts/checkup.py" scan https://www.example.edu/department/

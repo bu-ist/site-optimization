@@ -987,8 +987,9 @@ class Fetcher(object):
         """(bytes, "") or (None, a sentence saying why not)."""
         limit = max_bytes or self.max_bytes
         if not self.allowed(url):
-            return None, ("The site's robots.txt asks automated tools not to fetch this address. If it is your "
-                          "own site, download the file and check the saved copy, or add --ignore-robots.")
+            why = self._robots[(urllib.parse.urlsplit(url).scheme, urllib.parse.urlsplit(url).netloc)].stay_out()
+            return None, ("Not fetched: %s. If it is your own site, download the file and check the saved copy, "
+                          "or add --ignore-robots." % why)
         try:
             self.pacer.wait(url)
             status, _final, _headers, body = web.http_get(url, timeout=60, max_bytes=limit)
@@ -1250,6 +1251,11 @@ def write_reports(results, out_dir, page=None, date=None):
     if len(results) == 1:
         stem = "%s-%s" % (re.sub(r"[^A-Za-z0-9._-]+", "-", os.path.splitext(results[0]["name"])[0]).strip("-")[:60]
                           or "pdf", stem)
+    # A second check the same day gets its own files instead of overwriting the first one's.
+    base, n = stem, 1
+    while any(os.path.exists(os.path.join(out_dir, stem + ext)) for ext in (".html", ".xlsx", ".json")):
+        n += 1
+        stem = "%s-%d" % (base, n)
     paths = {"report": os.path.join(out_dir, stem + ".html"), "workbook": os.path.join(out_dir, stem + ".xlsx"),
              "findings": os.path.join(out_dir, stem + ".json")}
     with open(paths["report"], "w", encoding="utf-8") as fh:

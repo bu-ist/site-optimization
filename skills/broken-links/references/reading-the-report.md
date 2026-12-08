@@ -83,6 +83,8 @@ Every report lists what it did not check. The parts that are always true:
 The parts that depend on the run are counted: pages left unread by the page limit, pages and
 links robots.txt asked it to skip, pages that led to a sign-in, and addresses that differ only
 in their query string beyond the first five for one page (calendar months and filters).
+An address with a query string whose canonical link names another page (WordPress's
+`?nb=1`) is read as that page, so its links are listed once.
 
 Links to other sites are asked for without reading those sites' robots.txt. Each is one
 request, at most one at a time to any site, a second apart.

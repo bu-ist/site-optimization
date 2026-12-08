@@ -84,6 +84,18 @@ def _network(url):
     return ok, why
 
 
+def _robots(url):
+    """robots.txt's say over the checkup: whether the start page may be read, and how long a
+    requested wait makes it. These are notes, not failures: the site owner's wishes decide."""
+    robots = web.Robots(url)
+    lines = []
+    if not robots.allowed(url) and not robots.closed:      # robots_pace explains a closed site
+        lines.append((False, "robots.txt asks automated visitors to stay out. If the site is yours, add "
+                             "--ignore-robots to the checkup."))
+    lines.append(web.robots_pace(robots, per_page=4.0, faster=2))
+    return lines
+
+
 def run(url=None, chrome=None, out=sys.stdout):
     """Print one line per requirement. Returns 0 when everything needed is in place."""
     lines, need = [], True
@@ -103,12 +115,18 @@ def run(url=None, chrome=None, out=sys.stdout):
     ok, msg = _folder()
     lines.append((ok, msg))
     need = need and ok
+    notes = []
     if url:
-        ok, msg = _network(web.normalize_url(url))
+        site = web.normalize_url(url)
+        ok, msg = _network(site)
         lines.append((ok, msg))
         need = need and ok
+        if ok:
+            notes = _robots(site)
     for ok, msg in lines:
         out.write("%-8s%s\n" % ("ok" if ok else "missing", msg))
+    for ok, msg in notes:
+        out.write("%-8s%s\n" % ("ok" if ok else "note", msg))
     if need and browser_ok:
         out.write("\nEverything is in place (site-optimization %s).\n" % VERSION)
         return 0
