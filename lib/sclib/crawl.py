@@ -275,17 +275,23 @@ def robots_pace(robots, per_page, faster):
 
 
 class Pacer(object):
-    """At least `gap` seconds between the starts of two requests to the same host."""
+    """At least `gap` seconds between the starts of two requests to the same host. It times
+    with perf_counter, which no clock change moves and which is precise on Windows, and
+    sleeps again if a sleep ends early."""
 
     def __init__(self, gap=1.0):
         self.gap, self._last = gap, {}
 
     def wait(self, url):
         host = urllib.parse.urlsplit(url).netloc
-        left = self.gap - (time.time() - self._last.get(host, 0))
-        if left > 0:
-            time.sleep(left)
-        self._last[host] = time.time()
+        last = self._last.get(host)
+        if last is not None:
+            while True:
+                left = self.gap - (time.perf_counter() - last)
+                if left <= 0:
+                    break
+                time.sleep(left)
+        self._last[host] = time.perf_counter()
 
 
 def http_get(url, timeout=30, max_bytes=None, headers=None, method="GET"):
