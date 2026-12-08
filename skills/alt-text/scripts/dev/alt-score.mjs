@@ -90,9 +90,23 @@ function withNocache(url, stamp) {
 
 const sleep = (s) => new Promise(r => setTimeout(r, s * 1000));
 
+// Every page load names this project, as the skill's other requests do: the browser's own user
+// agent with HeadlessChrome written as Chrome, then the project token.
+const PLUGIN_VERSION = (() => {
+	try {
+		const manifest = new URL('../../../../.claude-plugin/plugin.json', import.meta.url);
+		return JSON.parse(fs.readFileSync(manifest, 'utf8')).version || 'unknown';
+	} catch (e) {
+		return 'unknown';
+	}
+})();
+const AGENT_TOKEN = `site-optimization/${PLUGIN_VERSION} (+https://github.com/bu-ist/site-optimization)`;
+const userAgentOf = (browserAgent) => `${browserAgent.replace('HeadlessChrome', 'Chrome')} ${AGENT_TOKEN}`;
+
 async function axeOnPage(browser, url, axeSource) {
 	const page = await browser.newPage();
 	try {
+		await page.setUserAgent(userAgentOf(await browser.userAgent()));
 		await page.setBypassCSP(true);
 		const resp = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
 		await page.addScriptTag({ content: axeSource });
@@ -145,8 +159,9 @@ async function axeOnPage(browser, url, axeSource) {
 	}
 }
 
-async function lighthouseOnPage(lighthouse, port, url) {
-	const result = await lighthouse(url, { port, output: 'json', logLevel: 'error', onlyCategories: ['accessibility'] });
+async function lighthouseOnPage(lighthouse, port, url, agent) {
+	const result = await lighthouse(url, { port, output: 'json', logLevel: 'error', onlyCategories: ['accessibility'],
+		emulatedUserAgent: agent });
 	const lhr = result.lhr;
 	const cat = lhr.categories.accessibility;
 	const audits = {};
@@ -215,7 +230,7 @@ async function main() {
 			if (lighthouse) {
 				try {
 					// Lighthouse warns about, and can misjudge, a redirected URL: give it where axe landed.
-					rec.lighthouse = await lighthouseOnPage(lighthouse, chrome.port, rec.axe ? rec.axe.final_url : requested);
+					rec.lighthouse = await lighthouseOnPage(lighthouse, chrome.port, rec.axe ? rec.axe.final_url : requested, userAgentOf(await browser.userAgent()));
 				} catch (e) {
 					rec.lighthouse_error = String(e && e.message || e).slice(0, 300);
 				}

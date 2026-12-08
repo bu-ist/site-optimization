@@ -9,7 +9,8 @@ posts and media, and can be switched off to stand for a site without one.
     with alt_fixture.serve() as (base, requests):
         ...
 
-`requests` is the list of paths asked for, query string included. Nothing leaves this computer.
+`requests` is the list of paths asked for, query string included. Nothing leaves this computer:
+/go/meta.png redirects to 169.254.169.254, which the alt-text scripts refuse without connecting.
 """
 import contextlib
 import http.server
@@ -174,6 +175,15 @@ def make_handler(rest, alts, log):
                 return self.reply(200, "text/html; charset=utf-8", page_html(path, "Staff area", 9, "<h1>Staff area</h1>").encode("utf-8"))
             if path == "/pixel.gif":
                 return self.reply(200, "image/gif", GIF_PIXEL)
+            # A sign-in page served under an image's name, with and without an image type; a
+            # redirect to the cloud metadata address; a page that redirects to another host.
+            if path in ("/fake.png", "/fake-html.png"):
+                kind = "image/png" if path == "/fake.png" else "text/html; charset=utf-8"
+                return self.reply(200, kind, b"<!doctype html><title>Sign in</title><form></form>")
+            if path == "/go/meta.png":
+                return self.reply(302, "text/html", b"", [("Location", "http://169.254.169.254/latest/meta-data/")])
+            if path == "/go/away/":
+                return self.reply(302, "text/html", b"", [("Location", base.replace("127.0.0.1", "localhost") + "/people/")])
             if path in files:
                 return self.reply(200, "image/png", png(*files[path]))
             return self.reply(404, "text/html", b"<h1>Not found</h1>")

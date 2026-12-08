@@ -46,6 +46,7 @@ import base64  # noqa: E402
 import datetime  # noqa: E402
 import hashlib  # noqa: E402
 import html  # noqa: E402
+import ipaddress  # noqa: E402
 import json  # noqa: E402
 import pathlib  # noqa: E402
 import re  # noqa: E402
@@ -78,6 +79,8 @@ _getaddrinfo = socket.getaddrinfo
 PACER = web.Pacer(1.0)  # the wait between two requests to one host; --delay changes it
 BEGIN, END = "@@ALT-JSON-BEGIN@@", "@@ALT-JSON-END@@"
 MAX_IMAGE_BYTES = 4 << 20   # an image file larger than this is not fetched for viewing
+MAX_PAGE_BYTES = 16 << 20   # nor a web page or REST answer larger than this
+MAX_LIST_BYTES = 64 << 20   # nor one page of a REST listing (100 posts with their content)
 MAX_IMAGE_PIXELS = 8000     # nor one longer than this on a side
 PIXEL = 2                   # an image this small in both directions is a tracking pixel or spacer
 
@@ -116,10 +119,28 @@ def load(path):
         return json.load(f)
 
 
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def clean_text(text):
+    """Text that can be written as UTF-8: a lone surrogate (JSON can carry one, as "\\ud800")
+    becomes U+FFFD."""
+    return _LONE_SURROGATE.sub("\ufffd", text)
+
+
+def json_text(obj, **kw):
+    return clean_text(json.dumps(obj, ensure_ascii=False, **kw))
+
+
+def write_text(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(clean_text(text))
+
+
 def save(obj, path):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=1)
+        f.write(json_text(obj, indent=1))
     os.replace(tmp, path)
 
 
@@ -143,36 +164,124 @@ def long_date(d):
 REQUESTS = 0  # HTTP requests made by this run, reported by the commands that read live sites
 
 
-class TooBig(Exception):
+class TooBig(ValueError):
     """A response larger than the caller's byte limit. `size` is the declared size, if any."""
 
-    def __init__(self, size=None):
-        Exception.__init__(self, "too large")
+    def __init__(self, size=None, limit=None):
+        ValueError.__init__(self, "larger than the %s limit" % megabytes(limit) if limit else "too large")
         self.size = size
+
+
+class Refused(ValueError):
+    """An address this run will not request: see refusal()."""
+
+
+# The site being read: its host name, and the kinds of address it resolves to. Set by
+# guard_site() before a command makes its first request.
+SITE_HOST, SITE_KINDS = "", frozenset()
+
+
+def address_kind(addr):
+    """public, loopback, private, link-local or reserved, for one IP address."""
+    try:
+        ip = ipaddress.ip_address(str(addr).split("%", 1)[0])
+    except ValueError:
+        return "reserved"
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback:
+        return "loopback"
+    if ip.is_link_local:
+        return "link-local"
+    if ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+        return "reserved"
+    if ip.is_private:
+        return "private"
+    return "public" if ip.is_global else "reserved"
+
+
+def host_kinds(host, port):
+    """{(address, kind)} for every address the host name resolves to; empty when it does not."""
+    try:
+        infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    except (socket.gaierror, UnicodeError, OSError):
+        return set()
+    return {(i[4][0], address_kind(i[4][0])) for i in infos}
+
+
+def _host_port(url):
+    p = urllib.parse.urlsplit(url)
+    try:
+        port = p.port
+    except ValueError:
+        port = None
+    return (p.hostname or "").lower(), port or (443 if p.scheme.lower() == "https" else 80)
+
+
+def guard_site(url):
+    """Record the site this run reads. Its own host name is always allowed, and when the site
+    itself sits on a loopback or private address, so do other hosts on that kind of address
+    (a local development site and its image host)."""
+    global SITE_HOST, SITE_KINDS
+    host, port = _host_port(url)
+    SITE_HOST = host
+    SITE_KINDS = frozenset(k for _, k in host_kinds(host, port)) if host else frozenset()
+
+
+def refusal(url):
+    """Why this address is not requested, or None. Only http and https are requested, and a host
+    other than the site's is requested only when every address it resolves to is public, or is
+    of the same loopback or private kind as the site's own: never link-local (169.254.169.254,
+    the cloud metadata address, is one) or reserved."""
+    if not re.match(r"^https?://", url or "", re.I):
+        return "not an http(s) address: %r" % (url,)
+    host, port = _host_port(url)
+    if not host:
+        return "no host name in %r" % (url,)
+    if host == SITE_HOST:
+        return None
+    for addr, kind in sorted(host_kinds(host, port)):
+        if kind == "public" or (kind in ("loopback", "private") and kind in SITE_KINDS):
+            continue
+        return "%s is on a %s network address (%s), and the site is not" % (host, kind, addr)
+    return None
+
+
+class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to an address refusal() allows."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        why = refusal(newurl)
+        if why:
+            fp.close()
+            raise Refused("redirect not followed: " + why)
+        return urllib.request.HTTPRedirectHandler.redirect_request(self, req, fp, code, msg, headers, newurl)
 
 
 def http_get(url, binary=False, timeout=30, max_bytes=None):
     """(body, headers); headers.final_url is the address after any redirect. Waits its turn
-    first, so no host gets two requests closer together than --delay."""
+    first, so no host gets two requests closer together than --delay. Refuses an address, or
+    a redirect hop, that refusal() names, and a body over max_bytes (MAX_PAGE_BYTES unless
+    given)."""
     global REQUESTS
-    if not re.match(r"^https?://", url or "", re.I):
-        raise ValueError("not an http(s) URL: %r" % url)
+    why = refusal(url)
+    if why:
+        raise Refused(why)
+    max_bytes = max_bytes or MAX_PAGE_BYTES
     # File names can hold characters a URL may not carry raw (spaces, U+202F from macOS
     # screenshot names); encode those and leave existing %XX escapes alone.
     url = urllib.parse.quote(url, safe=":/?#[]@!$&'()*+,;=%~")
     req = urllib.request.Request(url, headers={"User-Agent": web.HTTP_UA, "Accept": "*/*"})
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=SSL_CONTEXT), _CheckedRedirects())
     PACER.wait(url)
     REQUESTS += 1
-    with urllib.request.urlopen(req, timeout=timeout, context=SSL_CONTEXT) as r:
-        if max_bytes:
-            declared = r.headers.get("Content-Length") or ""
-            if declared.isdigit() and int(declared) > max_bytes:
-                raise TooBig(int(declared))
-            body = r.read(max_bytes + 1)
-            if len(body) > max_bytes:
-                raise TooBig()
-        else:
-            body = r.read()
+    with opener.open(req, timeout=timeout) as r:
+        declared = r.headers.get("Content-Length") or ""
+        if declared.isdigit() and int(declared) > max_bytes:
+            raise TooBig(int(declared), max_bytes)
+        body = r.read(max_bytes + 1)
+        if len(body) > max_bytes:
+            raise TooBig(None, max_bytes)
         r.headers.final_url = r.geturl()
         return (body if binary else body.decode(r.headers.get_content_charset() or "utf-8", "replace")), r.headers
 
@@ -208,17 +317,26 @@ def print_guidance(site):
 def cmd_parse(a):
     with open(a.raw, encoding="utf-8", errors="replace") as f:
         raw = f.read()
-    i, j = raw.rfind(BEGIN), raw.rfind(END)
-    if i < 0 or j < i:
+    # The scripts print each marker on a line of its own around one line of JSON. JSON keeps
+    # a line break inside a string as \n, so marker text quoted in page content is never on a
+    # line of its own, and a block is only a marker line, one line, and a marker line.
+    blocks = list(re.finditer(r"(?:^|\n)%s\r?\n([^\r\n]*)\r?\n%s(?=\r?\n|$)" % (re.escape(BEGIN), re.escape(END)), raw))
+    if not blocks:
         tail = raw.strip().splitlines()[-15:]
         die("No alt-text JSON in that output. Last lines:\n" + "\n".join(tail))
-    doc = json.loads(raw[i + len(BEGIN):j])
+    m = blocks[-1]
+    try:
+        doc = json.loads(m.group(1))
+    except ValueError as e:
+        die("The alt-text JSON in that output is incomplete (%s). Run the script again." % e)
+    if not isinstance(doc, dict):
+        die("The alt-text JSON in that output is not an object.")
     if doc.get("error"):
         die("The script refused: " + doc["error"])
-    noise = (raw[:i] + raw[j + len(END):]).strip()
+    noise = (raw[:m.start()] + raw[m.end():]).strip()
     if a.out:
         save(doc, a.out)
-    print(json.dumps({k: doc.get(k) for k in ("tool", "site", "blog_id", "wp_version", "applied", "counts") if k in doc}, ensure_ascii=False))
+    print(json_text({k: doc.get(k) for k in ("tool", "site", "blog_id", "wp_version", "applied", "counts") if k in doc}))
     if noise:
         print("(ignored %d lines of other output, e.g. PHP notices)" % len(noise.splitlines()), file=sys.stderr)
 
@@ -453,6 +571,7 @@ def sizes_of(im, src, base, media=None):
 
 
 def cmd_page(a):
+    guard_site(a.url)
     try:
         body, h = http_get(a.url)
     except urllib.error.HTTPError as e:
@@ -896,6 +1015,7 @@ def cmd_read_through(a):
         files[page_key(u)] = f
     if not order:
         die("No pages to read: no proposal belongs to a page address (library items have none).")
+    guard_site(inv.get("site") or pages[order[0]]["url"])
     docs, totals, fetched = [], {"fix": 0, "check": 0, "info": 0}, 0
     for pk in order:
         url = pages[pk]["url"]
@@ -936,7 +1056,7 @@ MEDIA_FIELDS = "id,alt_text,source_url,media_type,media_details.width,media_deta
 
 
 def rest_json(url):
-    data, h = http_get(url)
+    data, h = http_get(url, max_bytes=MAX_LIST_BYTES)
     return json.loads(data), h
 
 
@@ -1055,6 +1175,9 @@ def read_pages(site, urls, a, robots):
             continue
         if "html" not in (h.get("Content-Type") or "text/html").lower():
             continue
+        if not web.within_site(h.final_url, site):
+            failed.append("%s (redirects off the site, to %s)" % (url, h.final_url))
+            continue
         if login.search(h.final_url):
             failed.append("%s (sends visitors to a sign-in page)" % url)
             continue
@@ -1150,7 +1273,7 @@ def rest_inventory(base, urls, a, robots, want):
             while True:
                 url = "%s/wp-json/wp/v2/%s?per_page=100&page=%d&_fields=id,link,title,content" % (base, ep, page)
                 try:
-                    data, h = http_get(url)
+                    data, h = http_get(url, max_bytes=MAX_LIST_BYTES)
                 except urllib.error.HTTPError as e:
                     if e.code == 400:
                         break
@@ -1174,7 +1297,8 @@ def rest_inventory(base, urls, a, robots, want):
         page = 1
         while True:
             try:
-                data, h = http_get("%s/wp-json/wp/v2/media?per_page=100&page=%d&_fields=%s" % (base, page, MEDIA_FIELDS))
+                data, h = http_get("%s/wp-json/wp/v2/media?per_page=100&page=%d&_fields=%s" % (base, page, MEDIA_FIELDS),
+                                   max_bytes=MAX_LIST_BYTES)
             except urllib.error.HTTPError:
                 break
             for m in json.loads(data):
@@ -1272,6 +1396,7 @@ def cmd_inventory(a):
         out_path = os.path.join(a.out or os.path.join(sclib.default_out("alt-text"), "%s-%s" % (
             web.site_slug(site), datetime.date.today().isoformat())), "inventory.json")
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    guard_site(site)
     robots = web.Robots(site, ignore=a.ignore_robots)
     source = a.source
     if source in ("auto", "rest"):
@@ -1315,6 +1440,7 @@ def cmd_check(a):
     ok, why = (True, "Not probed: --insecure or --connect-to is set.") if (SSL_CONTEXT or CONNECT_TO) else web.probe(site)
     print("Site:      %s" % why)
     if ok:
+        guard_site(site)
         robots = web.Robots(site, ignore=a.ignore_robots)
         rest_ok, rest_why = rest_available(site.rstrip("/"), robots)
         print("Images:    %s" % ("They can be listed through the site's public WordPress REST API." if rest_ok
@@ -1342,6 +1468,21 @@ def megabytes(n):
     return "%.1f MB" % (n / 1048576.0) if n >= 1048576 else "%d KB" % max(1, round(n / 1024.0))
 
 
+def is_image(data, content_type):
+    """Whether a response body is an image: a PNG, JPEG, GIF or WebP file by its first bytes, or
+    another image type by its Content-Type (an SVG only if it holds an <svg> element). A web
+    page is never one, whatever its Content-Type says."""
+    if altlib.image_size(data):
+        return True
+    kind = (content_type or "").split(";", 1)[0].strip().lower()
+    head = data[:1024].lstrip().lower()
+    if head.startswith((b"<!doctype html", b"<html", b"<head", b"<body", b"<script")):
+        return False
+    if kind == "image/svg+xml":
+        return b"<svg" in data[:4096].lower()
+    return kind.startswith("image/")
+
+
 def fetch_one(order, a, robots, site_host):
     """Try each copy in turn and return (bytes, the copy, notes) for the first that is small
     enough to send; (None, None, notes) when none is. The notes say what was passed over."""
@@ -1355,7 +1496,7 @@ def fetch_one(order, a, robots, site_host):
             continue
         tried += 1
         try:
-            data, _ = http_get(url, binary=True, max_bytes=a.max_bytes)
+            data, h = http_get(url, binary=True, max_bytes=a.max_bytes)
         except TooBig as e:
             notes.append("a copy of %s is over the %s limit" % (megabytes(e.size) if e.size else "unknown size", megabytes(a.max_bytes)))
             continue
@@ -1364,6 +1505,10 @@ def fetch_one(order, a, robots, site_host):
             continue
         except (urllib.error.URLError, OSError, ValueError) as e:
             notes.append("could not fetch (%s)" % getattr(e, "reason", e))
+            continue
+        if not is_image(data, h.get("Content-Type")):
+            notes.append("%s is not an image (%s)" % (os.path.basename(urllib.parse.urlparse(url).path) or url,
+                                                      h.get("Content-Type") or "no content type"))
             continue
         size = altlib.image_size(data)
         if size and max(size[1], size[2]) > MAX_IMAGE_PIXELS:
@@ -1381,6 +1526,7 @@ def cmd_fetch_images(a):
     manifest_path = os.path.join(out_dir, "manifest.json")
     manifest = load(manifest_path) if os.path.exists(manifest_path) else {}
     site_host = urllib.parse.urlparse(inv.get("site") or "").netloc.lower()
+    guard_site(inv.get("site") or "")
     robots = web.Robots(inv.get("site") or "", ignore=a.ignore_robots or not site_host)
     by_src = {}
     for r in inv["records"]:
@@ -1452,6 +1598,25 @@ RECORD_FIELDS = ("key", "kind", "source", "post_id", "post_title", "permalink", 
                  "caption", "heading", "text_before", "text_after", "alt_in_block_attrs")
 
 
+def script_json(obj):
+    """JSON that is safe inside an inline <script>: <, >, & and the two JavaScript line
+    terminators are \\u escapes, so no text in it can close the script or open a comment."""
+    out = json_text(obj)
+    for ch in ("<", ">", "&", "\u2028", "\u2029"):
+        out = out.replace(ch, "\\u%04x" % ord(ch))
+    return out
+
+
+def review_page(tpl, payload):
+    """The review page: the template with the data in its script, and the page's Content
+    Security Policy allowing that one script by its SHA-256 hash and nothing else."""
+    page = clean_text(tpl.replace("/*__DATA__*/null", script_json(payload), 1))
+    start = page.index("<script>") + len("<script>")
+    body = page[start:page.index("</script>", start)]
+    digest = base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode()
+    return page.replace("__SCRIPT_SHA256__", digest, 1)
+
+
 def cmd_sheet(a):
     inv, props = load(a.inv), load(a.proposals)
     out_path = a.out or beside(a.inv, "alt-review.html")
@@ -1491,11 +1656,9 @@ def cmd_sheet(a):
     payload = {"site": inv.get("site"), "mode": (props.get("mode") if isinstance(props, dict) else None) or inv.get("options", {}).get("mode", "fill"),
                "id": hashlib.sha1((inv.get("site", "") + inv.get("generated_gmt", "") + os.path.abspath(a.proposals)).encode()).hexdigest()[:10],
                "rows": rows}
-    data = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     with open(os.path.join(HERE, "review-sheet.html"), encoding="utf-8") as f:
         tpl = f.read()
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write(tpl.replace("/*__DATA__*/null", data))
+    write_text(out_path, review_page(tpl, payload))
     print("Review page: %s (%s%s; %d ask the person to check names, numbers or wording)." % (
         out_path, plural(len(rows), "image"), ", %d shown from saved copies" % sum(1 for r in rows if r["r"]["local"]) if images else "", flagged))
     print("The person opens each image, decides, then chooses Save decisions. The file lands in their Downloads folder as alt-decisions-%s.json." % payload["id"])
@@ -1703,7 +1866,15 @@ def _e(text):
 
 
 def _a(url, text=None):
+    """A link for an http or https address; any other address (javascript:, data:) is shown as
+    text, never linked."""
+    if not re.match(r"https?://", str(url or ""), re.I):
+        return _e(text or url)
     return '<a href="%s">%s</a>' % (_e(url), _e(text or url))
+
+
+# The fix list runs no script, and this keeps it that way for anything a page put in it.
+LIST_CSP = "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 
 def fix_list_html(inv, rows, team, draft, today):
@@ -1717,8 +1888,9 @@ def fix_list_html(inv, rows, team, draft, today):
         if x["r"].get("permalink") not in pages:
             pages.append(x["r"].get("permalink"))
     title = "Alt text fix list: %s" % site
-    H = ['<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
-         'initial-scale=1"><title>%s</title><style>%s</style></head><body>' % (_e(title), LIST_CSS),
+    H = ['<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s">'
+         '<meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style></head><body>'
+         % (LIST_CSP, _e(title), LIST_CSS),
          '<a class="skip" href="#fixes">Skip to the list</a><main>', "<h1>Alt text fix list</h1>",
          '<p class="meta">%s<br>%s. %s to change on %s.</p>' % (
              _a(site), long_date(today), plural(len(todo) + len(theme), "image"), plural(len(pages), "page"))]
@@ -1894,8 +2066,7 @@ def cmd_fix_list(a):
     stem = "%s-alt-text-fix-list%s-%s" % (web.site_slug(inv.get("site") or "site"), "-draft" if a.draft else "", today.isoformat())
     paths = {"page": os.path.join(out_dir, stem + ".html"), "workbook": os.path.join(out_dir, stem + ".xlsx"),
              "decisions": os.path.join(out_dir, "decisions.json")}
-    with open(paths["page"], "w", encoding="utf-8") as f:
-        f.write(fix_list_html(inv, rows, team, a.draft, today))
+    write_text(paths["page"], fix_list_html(inv, rows, team, a.draft, today))
     write_xlsx(paths["workbook"], fix_list_sheets(inv, rows, team, a.draft, today), title="Alt text fix list: %s" % inv.get("site"))
     save(decisions_doc(inv, props, rows, a.draft), paths["decisions"])
     listed = [x for x in rows if x["listed"]]
@@ -1974,7 +2145,7 @@ def cmd_build_apply(a):
     if not decisions:
         die("Nothing to apply: every decision is skip, pending, or already true on the site.")
     doc = {"tool": "alt-text decisions 1", "site": inv.get("site"), "blog_id": inv.get("blog_id"), "decisions": decisions}
-    b64 = base64.b64encode(json.dumps(doc, ensure_ascii=False).encode("utf-8")).decode()
+    b64 = base64.b64encode(json_text(doc).encode("utf-8")).decode()
     src = re.sub(r"^<\?php\s*", "", read_text(os.path.join(HERE, "alt-apply.php")), count=1)
     php = "<?php\n$alt_text_decisions = json_decode( base64_decode( '%s' ), true );\n%s" % (b64, src)
     with open(a.out, "w", encoding="utf-8") as f:
@@ -2078,13 +2249,16 @@ def cmd_build_restore(a):
         if not path or not os.path.exists(path):
             die("Backup for post %s is missing (%s). Restore it from its revisions in wp-admin instead." % (p["post_id"], path))
         with open(path, "rb") as f:
-            posts.append({"post_id": p["post_id"], "content_b64": base64.b64encode(f.read()).decode()})
+            # applied_sha256 is the content the apply left in the post: the restore leaves a post
+            # alone once it holds anything else.
+            posts.append({"post_id": p["post_id"], "content_b64": base64.b64encode(f.read()).decode(),
+                          "applied_sha256": p.get("applied_sha256")})
     library = [{"attachment_id": i["attachment_id"], "before": i["before"], "after": i["after"]}
                for i in res.get("library", []) if i.get("status") == "changed"]
     if not posts and not library:
         die("Nothing in that result was changed.")
-    doc = {"site": res["site"], "posts": posts, "library": library}
-    b64 = base64.b64encode(json.dumps(doc, ensure_ascii=False).encode("utf-8")).decode()
+    doc = {"site": res["site"], "blog_id": res.get("blog_id"), "posts": posts, "library": library}
+    b64 = base64.b64encode(json_text(doc).encode("utf-8")).decode()
     src = re.sub(r"^<\?php\s*", "", read_text(os.path.join(HERE, "alt-restore.php")), count=1)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("<?php\n$alt_text_restore_data = json_decode( base64_decode( '%s' ), true );\n%s" % (b64, src))
