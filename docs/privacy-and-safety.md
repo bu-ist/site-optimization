@@ -53,8 +53,9 @@ delete them whenever you like, and `--out` puts them somewhere else.
 - Every request says what it is: `site-optimization/<version>` and the address of this project.
   A site owner who sees it in their logs can find out what it was.
 - The site's `robots.txt` is obeyed: pages it asks robots to skip are skipped, and the site
-  checkup, broken-link check and page-speed check wait as long as its `Crawl-delay` asks. You
-  can override both for a site that is yours.
+  checkup, broken-link check and page-speed check wait as long as its `Crawl-delay` asks. If
+  `robots.txt` gives a server error or no answer, the checks stay out of the site, as the
+  robots.txt standard says. You can override all of this for a site that is yours.
 - The checks wait between pages (one second unless the site asks for longer) and stop at a
   page limit (150 unless you raise it).
 - A site that asks the link check to slow down three times ends the check early.

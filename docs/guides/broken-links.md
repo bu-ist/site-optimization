@@ -91,7 +91,9 @@ for it to read until the site is public.
 ### It says robots.txt asks automated visitors to stay out, or to slow down
 
 Claude asks whether the site is yours to check. If it is, Claude can run the scan anyway. If
-it is not, the check stops. A scan also stops early when the site asks it to slow down three
+it is not, the check stops. The same happens when the site's robots.txt cannot be read
+because the server gave an error or no answer: the robots.txt standard says to stay out until
+it can be read, so try again later. A scan also stops early when the site asks it to slow down three
 times. The report then covers what was read, and you can ask Claude to try again later.
 
 ### A link is under "Check these yourself" but it works when I click it

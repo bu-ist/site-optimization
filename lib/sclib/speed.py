@@ -682,7 +682,7 @@ def cmd_site(args):
     finally:
         chrome.close()
     if skipped:
-        log("%s not measured because robots.txt asks robots to stay out." % plural(skipped, "page"))
+        log("%s not measured because %s." % (plural(skipped, "page"), robots.stay_out()))
     return _finish(start, records, args, 1, product)
 
 

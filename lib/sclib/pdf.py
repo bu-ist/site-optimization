@@ -987,8 +987,9 @@ class Fetcher(object):
         """(bytes, "") or (None, a sentence saying why not)."""
         limit = max_bytes or self.max_bytes
         if not self.allowed(url):
-            return None, ("The site's robots.txt asks automated tools not to fetch this address. If it is your "
-                          "own site, download the file and check the saved copy, or add --ignore-robots.")
+            why = self._robots[(urllib.parse.urlsplit(url).scheme, urllib.parse.urlsplit(url).netloc)].stay_out()
+            return None, ("Not fetched: %s. If it is your own site, download the file and check the saved copy, "
+                          "or add --ignore-robots." % why)
         try:
             self.pacer.wait(url)
             status, _final, _headers, body = web.http_get(url, timeout=60, max_bytes=limit)

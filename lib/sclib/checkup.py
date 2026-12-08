@@ -309,7 +309,7 @@ def crawl(start, args, ctx, log):
     finally:
         chrome.close()
     if skipped:
-        log("%s not checked because robots.txt asks robots to stay out." % plural(len(skipped), "page"))
+        log("%s not checked because %s." % (plural(len(skipped), "page"), robots.stay_out()))
     if duplicates:
         log("%s led to pages already checked and %s not checked again." % (
             plural(duplicates, "old address", "old addresses"), "was" if duplicates == 1 else "were"))

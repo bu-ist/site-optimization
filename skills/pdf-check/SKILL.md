@@ -177,7 +177,9 @@ tell the person what was left undone.
 
 - "It is not a PDF": the address returned a web page, often a sign-in or error page. Ask the
   person to download the file and check the saved copy.
-- "The site's robots.txt asks automated tools not to fetch this address": see step 2.
+- "Not fetched: robots.txt asks automated visitors to stay out", or "robots.txt could not be
+  read": see step 2. The second means the site's robots.txt gave a server error or no answer,
+  and the check stays out until it can be read.
 - "It is larger than 40 MB": raise `--max-mb`, or ask whether a file that size should be a
   download at all.
 - "The file's structure could not be read": the file is damaged or fully encrypted. Ask the

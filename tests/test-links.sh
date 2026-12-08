@@ -748,6 +748,32 @@ named.parse("User-agent: *\nDisallow: /\n\nUser-agent: site-optimization\nDisall
 check(named.allowed("https://x.test/yes/") and not named.allowed("https://x.test/nope/"),
       "a group naming site-optimization did not replace the * group")
 
+# --- a robots.txt that cannot be read: a server error or no answer closes the site after one
+# retry (RFC 9309 section 2.3.1.4); a missing file allows everything
+down = Server(lambda h, nth: (503, {"Content-Type": "text/plain"}, "busy"))
+shut = web.Robots(down.base + "/")
+check(shut.closed and "HTTP 503" in shut.closed and not shut.allowed(down.base + "/about/"),
+      "a robots.txt server error did not close the site: %r" % shut.closed)
+check(down.hits["/robots.txt"] == 2, "robots.txt was not asked again after a server error: %d" % down.hits["/robots.txt"])
+fine, said = web.robots_pace(shut, per_page=1.0, faster=1)
+check(not fine and said.startswith("Robots.txt could not be read") and "--ignore-robots" in said,
+      "a closed site was not explained before the check: %r" % said)
+check(L.Fetcher(down.base + "/", shut).fetch(down.base + "/about/").state == "robots",
+      "a fetch went into a site whose robots.txt failed")
+check(web.Robots(down.base + "/", ignore=True).allowed(down.base + "/about/"),
+      "--ignore-robots did not open a site whose robots.txt failed")
+down.shutdown()
+missing = Server(lambda h, nth: (404, {"Content-Type": "text/plain"}, "no"))
+gone = web.Robots(missing.base + "/")
+check(not gone.closed and gone.allowed(missing.base + "/about/"), "a missing robots.txt closed the site")
+missing.shutdown()
+probe_sock = socket.socket()
+probe_sock.bind(("127.0.0.1", 0))
+dead = "http://127.0.0.1:%d/" % probe_sock.getsockname()[1]
+probe_sock.close()
+silent = web.Robots(dead, timeout=3)
+check(silent.closed and "did not answer" in silent.closed, "no answer for robots.txt did not close the site: %r" % silent.closed)
+
 # --- a robots.txt wait is reported, with the time it adds, before a check starts
 slow = web.Robots(BASE, ignore=True)
 slow.ignore, slow.loaded, slow.delay = False, True, 15.0

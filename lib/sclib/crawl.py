@@ -74,8 +74,10 @@ def login_pattern(profile=None):
 
 
 class Robots(object):
-    """robots.txt for one site, read as RFC 9309 says. Unreadable or missing means everything
-    is allowed; `ignore` is for an owner checking their own site.
+    """robots.txt for one site, read as RFC 9309 says. A missing file (an answer in the 400s)
+    allows everything. A server error or no answer, after one retry, closes the whole site, as
+    RFC 9309 section 2.3.1.4 requires; `closed` then says why. `ignore` is for an owner
+    checking their own site.
 
     The standard library's parser does not understand `*` and `$` in paths, so a rule such as
     `Disallow: /*/events/` was never obeyed; the rules are matched here instead. The group for
@@ -83,19 +85,36 @@ class Robots(object):
     rule decides, and Allow wins a tie."""
 
     def __init__(self, start, ignore=False, timeout=15):
-        self.ignore, self.loaded, self.delay = ignore, False, None
+        self.ignore, self.loaded, self.delay, self.closed = ignore, False, None, ""
         self.rules = []                       # (allow, pattern, compiled), for the chosen group
         if ignore:
             return
         p = urllib.parse.urlsplit(start)
         url = urllib.parse.urlunsplit((p.scheme, p.netloc, "/robots.txt", "", ""))
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": HTTP_UA}),
-                                        timeout=timeout) as r:
-                text = r.read(512 << 10).decode("utf-8", "replace")
-        except (urllib.error.URLError, OSError, ValueError):
-            return
-        self.parse(text)
+        for attempt in (1, 2):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": HTTP_UA}),
+                                            timeout=timeout) as r:
+                    text = r.read(512 << 10).decode("utf-8", "replace")
+            except urllib.error.HTTPError as e:
+                if e.code < 500:              # missing, forbidden or too many redirects: no rules
+                    return
+                why = "the server answered with an error, HTTP %d" % e.code
+            except ValueError:                # not a web address; nothing will load anyway
+                return
+            except (urllib.error.URLError, OSError) as e:
+                why = "the server did not answer (%s)" % getattr(e, "reason", e)
+            else:
+                self.parse(text)
+                return
+            if attempt == 1:
+                time.sleep(2)
+        self.closed = ("robots.txt could not be read (%s), and the robots.txt standard says to stay out of "
+                       "a site until it can be" % why)
+
+    def stay_out(self):
+        """Why a page is not read, as the end of a sentence."""
+        return self.closed or "robots.txt asks automated visitors to stay out"
 
     def parse(self, text):
         groups, agents, rules, in_rules = [], [], [], False
@@ -131,7 +150,11 @@ class Robots(object):
         self.loaded = True
 
     def allowed(self, url):
-        if self.ignore or not self.loaded:
+        if self.ignore:
+            return True
+        if self.closed:
+            return False
+        if not self.loaded:
             return True
         p = urllib.parse.urlsplit(url)
         path = (p.path or "/") + ("?" + p.query if p.query else "")
@@ -172,8 +195,11 @@ def robots_pace(robots, per_page, faster):
     robots.txt keeps the check out or makes it markedly slower."""
     if robots.ignore:
         return True, "robots.txt is being ignored (--ignore-robots)."
+    if robots.closed:
+        return False, ("%s. If the site is yours, --ignore-robots checks it anyway; otherwise try again "
+                       "later." % (robots.closed[0].upper() + robots.closed[1:]))
     if not robots.loaded:
-        return True, "The site has no readable robots.txt, so nothing slows the check down."
+        return True, "The site has no robots.txt, so nothing slows the check down."
     delay = robots.delay or 0.0
     if delay <= per_page:
         return True, "robots.txt asks for no wait longer than the check already takes between pages."

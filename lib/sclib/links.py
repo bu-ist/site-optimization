@@ -1308,8 +1308,8 @@ def _out_dir(args, site):
 
 def _crawl(args, site, ctx, fetcher, out_dir, log):
     if not fetcher.allowed(site.url):
-        sys.exit("This site's robots.txt asks automated visitors to stay out of %s, so nothing was checked. "
-                 "If it is your own site, run again with --ignore-robots." % site.url)
+        sys.exit("Nothing was checked at %s: %s. If it is your own site, run again with --ignore-robots."
+                 % (site.url, fetcher.robots.stay_out()))
     log("Reading %s, up to %d pages" % (site.url, args.max_pages))
     result = crawl(site, fetcher, ctx, args.max_pages, args.max_links, log)
     if result["failed"]:
@@ -1353,9 +1353,9 @@ def cmd_preflight(args):
               "\"Install Certificates.command\" in the Python folder under Applications, then try again.")
     robots = web.Robots(site.url)
     allowed = robots.allowed(site.url)
+    why = robots.stay_out()
     print("Robots:  %s" % ("robots.txt allows the check." if allowed else
-                           "robots.txt asks automated visitors to stay out. If it is your own site, add "
-                           "--ignore-robots to the scan."))
+                           "%s. If it is your own site, add --ignore-robots to the scan." % (why[0].upper() + why[1:])))
     print("Pace:    %s" % web.robots_pace(robots, per_page=1.0, faster=1)[1])
     if ctx.profile.get("_names"):
         print("Profile: %s" % ", ".join(ctx.profile["_names"]))

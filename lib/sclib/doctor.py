@@ -89,7 +89,7 @@ def _robots(url):
     requested wait makes it. These are notes, not failures: the site owner's wishes decide."""
     robots = web.Robots(url)
     lines = []
-    if not robots.allowed(url):
+    if not robots.allowed(url) and not robots.closed:      # robots_pace explains a closed site
         lines.append((False, "robots.txt asks automated visitors to stay out. If the site is yours, add "
                              "--ignore-robots to the checkup."))
     lines.append(web.robots_pace(robots, per_page=4.0, faster=2))

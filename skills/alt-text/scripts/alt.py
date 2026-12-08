@@ -953,7 +953,7 @@ def rest_available(base, robots):
     """(True, "") when the site answers the public WordPress REST API, else (False, why)."""
     probe = "%s/wp-json/wp/v2/pages?per_page=1&_fields=id" % base
     if not robots.allowed(probe):
-        return False, "This site's robots.txt asks automated visitors to stay out of its REST API."
+        return False, "The site's REST API was not read: %s." % robots.stay_out()
     try:
         found, _ = rest_json(probe)
     except urllib.error.HTTPError as e:
@@ -1300,8 +1300,8 @@ def cmd_inventory(a):
     if counts.get("pages_found_not_read"):
         print("Stopped at %d pages; %d more were found and not read. Raise --max-pages to cover them." % (a.max_pages, counts["pages_found_not_read"]))
     if closed:
-        print("%s not read because robots.txt asks automated visitors to stay out. If this is the person's own site, "
-              "--ignore-robots reads them." % plural(len(closed), "page"))
+        print("%s not read because %s. If this is the person's own site, "
+              "--ignore-robots reads them." % (plural(len(closed), "page"), robots.stay_out()))
     for u in unresolved:
         print("not read, or not a post on this site (its rendered images are still listed when the page loads): %s" % u, file=sys.stderr)
     if not wordpress:
@@ -1351,7 +1351,7 @@ def fetch_one(order, a, robots, site_host):
             break
         url = c["url"]
         if urllib.parse.urlparse(url).netloc.lower() == site_host and not robots.allowed(url):
-            notes.append("robots.txt asks automated visitors to stay out of %s" % urllib.parse.urlparse(url).path)
+            notes.append("%s not read: %s" % (urllib.parse.urlparse(url).path, robots.stay_out()))
             continue
         tried += 1
         try:
