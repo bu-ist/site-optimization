@@ -99,6 +99,10 @@ The broken-link check stops on its own when a site asks it to slow down three ti
 Nothing else is installed or downloaded. Once Python is there, the first thing a check does
 is make sure the rest is in place, and tell you what is missing and how to get it.
 
+The checks run on your computer, and Claude reads their summary rather than every page, so a
+large site takes little more of your Claude usage than a small one. In a test, a checkup of
+50 pages used about a fifth more than a checkup of 10.
+
 ## Install
 
 In the Claude desktop app:
