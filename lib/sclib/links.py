@@ -28,6 +28,7 @@ import http.client
 import http.cookiejar
 import json
 import os
+import queue
 import re
 import socket
 import ssl
@@ -469,18 +470,32 @@ class Fetcher(object):
 
 
 def by_host(urls, fn, workers=8):
-    """fn(url) for every url. Hosts are worked through side by side, and each host's links
-    one after another, so no host ever gets two requests at once."""
+    """(url, fn(url)) for every url, each as soon as it is done. Hosts are worked through side
+    by side, and each host's links one after another, so no host ever gets two requests at
+    once. Results come one by one, not a host at a time, so the progress count keeps moving
+    while the site's own links, the longest list, are checked."""
     hosts = collections.OrderedDict()
     for u in urls:
         hosts.setdefault(urllib.parse.urlsplit(u).netloc, []).append(u)
     if not hosts:
         return
+    done = queue.Queue()
+
+    def run(batch):
+        try:
+            for u in batch:
+                done.put((u, fn(u)))
+        except BaseException as e:  # handed to the caller, so a failed check is not waited for forever
+            done.put(e)
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(hosts))) as pool:
-        futures = [pool.submit(lambda batch=batch: [(u, fn(u)) for u in batch]) for batch in hosts.values()]
-        for done in concurrent.futures.as_completed(futures):
-            for pair in done.result():
-                yield pair
+        for batch in hosts.values():
+            pool.submit(run, batch)
+        for _ in range(sum(len(b) for b in hosts.values())):
+            item = done.get()
+            if isinstance(item, BaseException):
+                raise item
+            yield item
 
 
 def status_text(r):

@@ -123,6 +123,30 @@ finally:
     os.environ["HOME"] = _old_home
     shutil.rmtree(_home, ignore_errors=True)
 
+# Link results come one at a time: the second link on a host is not reached until the caller
+# has seen the first, so a long list on one host never freezes the progress count.
+import threading as _th
+_seen_first = _th.Event()
+_waited = []
+def _slow(u):
+    if u.endswith("/two"):
+        _waited.append(_seen_first.wait(3))
+    return u
+_got = []
+for _u, _r in L.by_host(["https://a.example/one", "https://a.example/two", "https://b.example/x"], _slow):
+    _got.append(_u)
+    if _u.endswith("/one"):
+        _seen_first.set()
+check(_waited == [True] and sorted(_got) == ["https://a.example/one", "https://a.example/two", "https://b.example/x"],
+      "a host's link results were held back until its whole list was checked")
+def _boom(u):
+    raise RuntimeError("check failed")
+try:
+    list(L.by_host(["https://a.example/one"], _boom))
+    check(False, "a link check that raised was not passed on")
+except RuntimeError:
+    pass
+
 
 def decide(url, text="link", status="404 not found"):
     item = {"url": url, "page": PAGE, "text": text, "status": status, "redirect": ""}
@@ -336,7 +360,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with srv.guard:
             srv.active += 1
             srv.peak = max(srv.peak, srv.active)
-            srv.log.append((self.command, self.path, self.headers.get("User-Agent", ""), time.time()))
+            srv.log.append((self.command, self.path, self.headers.get("User-Agent", ""), time.perf_counter()))
             srv.hits[self.path] += 1
             nth = srv.hits[self.path]
         try:
@@ -755,6 +779,19 @@ for path in ("about/", "staff/", "cal/"):
 times = [t for _m, _p, _u, t in SITE.log[n:]]
 check(len(times) == 3 and min(b - a for a, b in zip(times, times[1:])) >= 0.19,
       "requests to one host were closer together than the delay: %r" % [round(b - a, 3) for a, b in zip(times, times[1:])])
+# A sleep that ends early (as it can on Windows) does not shorten the wait.
+import sclib.crawl as _crawl
+_real_sleep = _crawl.time.sleep
+_crawl.time.sleep = lambda s: _real_sleep(s / 2)
+try:
+    _p, _starts = _crawl.Pacer(0.2), []
+    for _ in range(3):
+        _p.wait("https://one.example/")
+        _starts.append(_crawl.time.perf_counter())
+finally:
+    _crawl.time.sleep = _real_sleep
+check(min(b - a for a, b in zip(_starts, _starts[1:])) >= 0.2,
+      "a short sleep shortened the wait between requests: %r" % [round(b - a, 3) for a, b in zip(_starts, _starts[1:])])
 check(L.Fetcher(BASE, web.Robots(BASE)).fetch(BASE + "private/x").state == "robots", "a fetch ignored robots.txt")
 # --- a host that stops answering is not asked for every remaining link
 dead = "http://127.0.0.1:1/"  # nothing listens on port 1
