@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: slow-page
+expected_outcome: |
+  The run measured the page as a phone would, gave seconds against the published thresholds with the lab caveat, named the heavy images and the jump with what to change, and promised no result.

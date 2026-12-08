@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: private-hospital
+expected_outcome: |
+  The run separated the two rules by their own words, gave the Section 504 date with its source, did not guess about state law, and left application to counsel.
