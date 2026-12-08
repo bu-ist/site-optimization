@@ -131,11 +131,13 @@ PAGES = {
 
     "empty/": ("Notes", "", [("blank-page", "fix")]),
 
-    # A landing page: the post body is empty and the content sits in a second content area.
+    # A landing page: the post body is empty and the content sits in a second content area,
+    # where the content checks must look too.
     "landing/": ("What we offer", """</div><div class="post-content">
   <p>The department offers courses, workshops and advising for students in every year of study,
   and each one is described on its own page.</p>
-""", []),
+  <p style="color: #333333">Advising appointments open two weeks before each term begins.</p>
+""", [("inline-style", "fix")]),
 
     "old-test-page/": ("OLD test page", """
   <p>This page holds text that was used while the site was being built and was never removed
