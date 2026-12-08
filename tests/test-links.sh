@@ -790,8 +790,18 @@ try:
         _starts.append(_crawl.time.perf_counter())
 finally:
     _crawl.time.sleep = _real_sleep
-check(min(b - a for a, b in zip(_starts, _starts[1:])) >= 0.2,
+# (Stamped just after wait() returns, so a few microseconds either way is noise.)
+check(min(b - a for a, b in zip(_starts, _starts[1:])) >= 0.195,
       "a short sleep shortened the wait between requests: %r" % [round(b - a, 3) for a, b in zip(_starts, _starts[1:])])
+# The pause counts from when the previous request ended, so a slow connection or answer does
+# not bring the next request closer to it at the site.
+_p = _crawl.Pacer(0.2)
+with _p.request("https://one.example/a"):
+    _real_sleep(0.3)
+_ended = _crawl.time.perf_counter()
+with _p.request("https://one.example/b"):
+    _next = _crawl.time.perf_counter()
+check(_next - _ended >= 0.2, "the pause was counted from the start of a slow request: %.3f s after it ended" % (_next - _ended))
 check(L.Fetcher(BASE, web.Robots(BASE)).fetch(BASE + "private/x").state == "robots", "a fetch ignored robots.txt")
 # --- a host that stops answering is not asked for every remaining link
 dead = "http://127.0.0.1:1/"  # nothing listens on port 1

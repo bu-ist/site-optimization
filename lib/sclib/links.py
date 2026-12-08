@@ -402,25 +402,27 @@ class Fetcher(object):
                     # Three requests in a row went unanswered. Asking for every other link on
                     # the host would take minutes and tell nothing new.
                     return self._sign_in(url, Result("unreachable", 0, "the site is not answering", tuple(hops), cur))
-                (self.site_pacer if parts.netloc == self.site_host else self.other_pacer).wait(cur)
-                self.requests[parts.netloc] += 1
-                try:
-                    with opener.open(req, timeout=self.timeout) as r:
+                pacer = self.site_pacer if parts.netloc == self.site_host else self.other_pacer
+                # The pause before this host's next request counts from when this one ends.
+                with pacer.request(cur):
+                    self.requests[parts.netloc] += 1
+                    try:
+                        with opener.open(req, timeout=self.timeout) as r:
+                            self._silent[parts.netloc] = 0
+                            body = r.read(max_bytes) if max_bytes and method != "HEAD" else b""
+                            return self._sign_in(url, Result("ok", r.status, "", tuple(hops), cur,
+                                                             r.headers.get("Content-Type", ""), body))
+                    except urllib.error.HTTPError as e:
+                        code, headers = e.code, e.headers
+                        e.close()
                         self._silent[parts.netloc] = 0
-                        body = r.read(max_bytes) if max_bytes and method != "HEAD" else b""
-                        return self._sign_in(url, Result("ok", r.status, "", tuple(hops), cur,
-                                                         r.headers.get("Content-Type", ""), body))
-                except urllib.error.HTTPError as e:
-                    code, headers = e.code, e.headers
-                    e.close()
-                    self._silent[parts.netloc] = 0
-                except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
-                    res = self._failure(e, hops, cur)
-                    if res.state == "unreachable":
-                        self._silent[parts.netloc] += 1
-                    return self._sign_in(url, res)
-                except ValueError as e:
-                    return Result("malformed", 0, str(e)[:80], tuple(hops), cur)
+                    except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+                        res = self._failure(e, hops, cur)
+                        if res.state == "unreachable":
+                            self._silent[parts.netloc] += 1
+                        return self._sign_in(url, res)
+                    except ValueError as e:
+                        return Result("malformed", 0, str(e)[:80], tuple(hops), cur)
             location = headers.get("Location") if headers is not None else None
             if code in REDIRECTS and location:
                 try:

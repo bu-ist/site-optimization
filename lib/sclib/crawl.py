@@ -5,6 +5,7 @@ robots.txt unless the site's owner says otherwise, wait between requests, and st
 site that was asked about.
 """
 
+import contextlib
 import re
 import time
 import urllib.error
@@ -275,7 +276,9 @@ def robots_pace(robots, per_page, faster):
 
 
 class Pacer(object):
-    """At least `gap` seconds between the starts of two requests to the same host. It times
+    """At least `gap` seconds between two requests to the same host. Made through
+    `request()`, the pause counts from the end of the previous request, so the requests
+    reach the site at least `gap` apart however long each one took to connect. It times
     with perf_counter, which no clock change moves and which is precise on Windows, and
     sleeps again if a sleep ends early."""
 
@@ -292,6 +295,16 @@ class Pacer(object):
                     break
                 time.sleep(left)
         self._last[host] = time.perf_counter()
+
+    @contextlib.contextmanager
+    def request(self, url):
+        """Wait for the host's turn, make the request inside the block, and count the next
+        pause from when it ended."""
+        self.wait(url)
+        try:
+            yield
+        finally:
+            self._last[urllib.parse.urlsplit(url).netloc] = time.perf_counter()
 
 
 def http_get(url, timeout=30, max_bytes=None, headers=None, method="GET"):

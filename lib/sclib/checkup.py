@@ -406,8 +406,8 @@ def check_pdfs(records, start, ctx, log, limit=200, max_bytes=40 << 20, gap=1.0,
             out.append(info)
             continue
         try:
-            pacer.wait(url)
-            status, _final, _h, data = web.http_get(url, timeout=60, max_bytes=max_bytes)
+            with pacer.request(url):
+                status, _final, _h, data = web.http_get(url, timeout=60, max_bytes=max_bytes)
             if status >= 400:
                 info["error"] = "could not download (HTTP %s)" % status
             elif len(data) > max_bytes:
