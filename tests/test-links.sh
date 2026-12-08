@@ -123,6 +123,30 @@ finally:
     os.environ["HOME"] = _old_home
     shutil.rmtree(_home, ignore_errors=True)
 
+# Link results come one at a time: the second link on a host is not reached until the caller
+# has seen the first, so a long list on one host never freezes the progress count.
+import threading as _th
+_seen_first = _th.Event()
+_waited = []
+def _slow(u):
+    if u.endswith("/two"):
+        _waited.append(_seen_first.wait(3))
+    return u
+_got = []
+for _u, _r in L.by_host(["https://a.example/one", "https://a.example/two", "https://b.example/x"], _slow):
+    _got.append(_u)
+    if _u.endswith("/one"):
+        _seen_first.set()
+check(_waited == [True] and sorted(_got) == ["https://a.example/one", "https://a.example/two", "https://b.example/x"],
+      "a host's link results were held back until its whole list was checked")
+def _boom(u):
+    raise RuntimeError("check failed")
+try:
+    list(L.by_host(["https://a.example/one"], _boom))
+    check(False, "a link check that raised was not passed on")
+except RuntimeError:
+    pass
+
 
 def decide(url, text="link", status="404 not found"):
     item = {"url": url, "page": PAGE, "text": text, "status": status, "redirect": ""}
