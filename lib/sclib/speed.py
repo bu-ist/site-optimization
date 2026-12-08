@@ -272,6 +272,7 @@ def measure(chrome, url, profile=None, timeout=90, settle=3.0):
             rec["error"] = err
             return rec
         page = chrome.evaluate(expression(profile))
+        rec["final"] = chrome.evaluate("location.href")
         # How wide each image is drawn on a desktop screen, so an image that is the right size
         # there is not called oversized because a phone shows it smaller.
         chrome.viewport(None)
@@ -628,7 +629,7 @@ def _finish(site, records, args, runs, product):
 
 
 def cmd_page(args):
-    url = web.normalize_url(args.url)
+    url = web.normalize_url(args.url, keep_query=True)
     profile = profiles.load(args.profile, url)
     log = _log(args)
     chrome = open_browser(args.chrome, throttle=not args.no_slowdown)
@@ -653,10 +654,10 @@ def cmd_site(args):
     gap = args.delay if args.delay is not None else max(1.0, robots.delay or 0.0)
     if args.list:
         with open(args.list, encoding="utf-8") as fh:
-            queue = [web.normalize_url(u) for u in fh if u.strip()]
+            queue = [web.normalize_url(u, keep_query=True) for u in fh if u.strip()]
     else:
         queue = [start]
-    records, seen, skipped = [], set(queue), 0
+    records, seen, skipped, variants = [], set(queue), 0, web.QueryVariants()
     chrome = open_browser(args.chrome, throttle=not args.no_slowdown)
     try:
         while queue and len(records) < args.pages:
@@ -666,14 +667,16 @@ def cmd_site(args):
                 continue
             t0 = time.time()
             rec = measure(chrome, url, profile)
+            if not rec["error"] and not web.within_site(rec.get("final") or url, start, profile.get("host_aliases")):
+                rec = {"url": url, "error": "redirects outside the site, to %s" % (rec.get("final") or "")[:200]}
             records.append(rec)
             log("[%d] %s %s" % (len(records), web.page_label(url, start),
                                 rec["error"] or seconds(rec["page"]["timing"]["main_content"])))
             if not args.list and not rec["error"]:
                 # The pages the site's own menu puts first are the ones most visitors open.
                 for link in rec["page"].get("links") or []:
-                    c = web.clean_page_url(link, start)
-                    if c and c not in seen:
+                    c = web.clean_page_url(link, start, keep_query=True)
+                    if c and c not in seen and variants.allow(c):
                         seen.add(c)
                         queue.append(c)
             if queue and len(records) < args.pages:

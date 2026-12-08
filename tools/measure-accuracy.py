@@ -80,7 +80,7 @@ def main():
                 fp[check] += 1
                 extra.append((page, check, bucket))
 
-    closed = [p for p, _ua in seen if p.startswith("/private/")]
+    closed = [p for p, _ua in seen if p.startswith(("/private/", "/docs/closed/"))]
     agents = sorted({ua for _p, ua in seen if ua})
     honest = all("site-optimization/" in ua for ua in agents)
 

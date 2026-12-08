@@ -334,6 +334,7 @@ class Chrome(object):
         """Load a page. Returns "" when it loaded, else a short reason."""
         if not keep_events:
             self.events = []
+        self._world = None                    # an isolated world ends with the page it was made in
         r = self.send("Page.navigate", {"url": url}, session=True)
         if r.get("errorText"):
             return r["errorText"]
@@ -351,9 +352,18 @@ class Chrome(object):
         time.sleep(settle)  # scripts that build the page after load (sliders, animations)
         return ""
 
-    def evaluate(self, expression, timeout=120):
-        r = self.send("Runtime.evaluate", {"expression": expression, "awaitPromise": True, "returnByValue": True},
-                      session=True, timeout=timeout)
+    def evaluate(self, expression, timeout=120, isolated=False):
+        """Run a script in the page and return its value. With `isolated`, it runs in a world of
+        its own that shares the page's document but not its JavaScript, so a page script that
+        replaces built-in functions cannot change what the checks see."""
+        params = {"expression": expression, "awaitPromise": True, "returnByValue": True}
+        if isolated:
+            if getattr(self, "_world", None) is None:
+                frame = self.send("Page.getFrameTree", session=True)["frameTree"]["frame"]["id"]
+                self._world = self.send("Page.createIsolatedWorld", {"frameId": frame, "worldName": "site-optimization"},
+                                        session=True)["executionContextId"]
+            params["contextId"] = self._world
+        r = self.send("Runtime.evaluate", params, session=True, timeout=timeout)
         if "exceptionDetails" in r:
             d = r["exceptionDetails"]
             raise RuntimeError((d.get("exception") or {}).get("description") or d.get("text") or "script error")

@@ -61,8 +61,8 @@ MAX_HOPS = 20          # browsers give up at about this many redirects
 PAGE_BYTES = 3 << 20   # how much of a page is read for its links
 CSV_COLUMNS = ["status", "url", "link text", "redirect", "On page"]
 
-TRACKING = re.compile(r"^(utm_[a-z0-9_]*|fbclid|gclid|mc_cid|mc_eid)$", re.I)
-MAX_QUERY_VARIANTS = 5
+TRACKING = web.TRACKING
+MAX_QUERY_VARIANTS = web.MAX_QUERY_VARIANTS
 # Sign-in addresses beyond the ones crawl.py knows, for links that leave the site.
 LOGIN_MORE = (r"shib\.|shibboleth|weblogin|[/.]log-?in\b|[/.]sign-?in\b|/sso\b|/cas/|servicelogin")
 # Spaces a crawler may stop an address at. macOS puts U+202F before AM/PM in screenshot names.
@@ -75,7 +75,7 @@ SPECIAL_SPACES = (" ", " ", " ")
 # or events), template (theme or plugin output), unknown.
 EDITABLE = [
     (lambda tag, cls, role: re.search(r"\bmenu-item\b|\bwp-block-navigation", cls), "Navigation menu", "menu"),
-    (lambda tag, cls, role: re.search(r"\bwidget\b|\bwidget_|\bwp-block-widget", cls), "Widget", "widget"),
+    (lambda tag, cls, role: re.search(r"(?:^|\s)widget(?:\s|$)|\bwidget_|\bwp-block-widget", cls), "Widget", "widget"),
     (lambda tag, cls, role: re.search(r"\b(page-title|entry-title|wp-block-post-title|entry-meta|post-meta|"
                                       r"single-meta|meta|byline|posted-on)\b", cls),
      "Page title or post details", "template"),
@@ -502,9 +502,15 @@ def is_html(r):
 
 
 def decode(r):
-    m = re.search(r"charset=([\w.-]+)", r.ctype, re.I)
+    """The page's text, in the character set the server names, else the one the page declares
+    in a <meta> tag near its top (as a browser reads it), else UTF-8."""
+    m = re.search(r"charset=[\"']?([\w.-]+)", r.ctype, re.I) or \
+        re.search(rb"<meta[^>]+charset\s*=\s*[\"']?([\w.-]+)", r.body[:2048], re.I)
+    name = m.group(1) if m else "utf-8"
+    if isinstance(name, bytes):
+        name = name.decode("ascii", "replace")
     try:
-        return r.body.decode(m.group(1) if m else "utf-8", "replace")
+        return r.body.decode(name, "replace")
     except LookupError:
         return r.body.decode("utf-8", "replace")
 

@@ -224,13 +224,20 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True,
         rec["error"] = err
     else:
         try:
-            chrome.evaluate(axe)
-            res = chrome.evaluate(first)
+            chrome.evaluate(axe, isolated=True)
+            res = chrome.evaluate(first, isolated=True)
             rec.update(axe=res["axe"], page=res["page"], status=res["status"], final=res["url"])
             if ctx.login.search(res["url"]):
                 rec["error"] = "redirects to a sign-in page"
+            elif start and not web.within_site(res["url"], start, ctx.profile.get("host_aliases")):
+                # Another site's page: its problems are not this site's, and its links are not followed.
+                rec.pop("axe", None)
+                rec.pop("page", None)
+                rec["error"] = "redirects outside the site, to %s" % res["url"][:200]
+                rec["seconds"] = round(time.time() - t0, 1)
+                return rec
             elif read is not None and start:
-                landed = web.clean_page_url(res["url"], start, None)
+                landed = web.clean_page_url(res["url"], start, None, keep_query=True)
                 if landed and landed != rec["url"]:
                     rec["url"], rec["asked"] = landed, url
                 if landed in read:
@@ -239,7 +246,7 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True,
                     return rec
             chrome.viewport(320)
             time.sleep(0.6)
-            rec["mobile"] = chrome.evaluate(overflow)
+            rec["mobile"] = chrome.evaluate(overflow, isolated=True)
             chrome.viewport(None)
         except (RuntimeError, TimeoutError) as e:
             rec["error"] = str(e)[:300]
@@ -248,8 +255,8 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True,
         if rules or checks:
             if not chrome.navigate(visit):
                 try:
-                    chrome.evaluate(axe)
-                    res2 = chrome.evaluate(audit_expression(ctx, rules or {"image-alt"}))
+                    chrome.evaluate(axe, isolated=True)
+                    res2 = chrome.evaluate(audit_expression(ctx, rules or {"image-alt"}), isolated=True)
                     rec["recheck"] = recheck_keys(res2)
                 except (RuntimeError, TimeoutError) as e:
                     rec["recheck_error"] = str(e)[:200]
@@ -259,18 +266,24 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True,
     return rec
 
 
-def crawl(start, args, ctx, log):
-    robots = web.Robots(start, ignore=args.ignore_robots)
-    gap = args.delay if args.delay is not None else max(1.0, robots.delay or 0.0, float(ctx.profile.get("page_gap") or 0))
+def page_gap(args, robots, ctx):
+    """Seconds between requests to the site: --delay, else the longest of one second, the
+    robots.txt Crawl-delay and the profile's wait."""
+    return args.delay if args.delay is not None else max(1.0, robots.delay or 0.0, float(ctx.profile.get("page_gap") or 0))
+
+
+def crawl(start, args, ctx, log, robots=None):
+    robots = robots or web.Robots(start, ignore=args.ignore_robots)
+    gap = page_gap(args, robots, ctx)
     if args.delay is None and robots.delay and robots.delay > 1:
         log("This site's robots.txt asks automated visitors to wait %g seconds between pages, so this will "
             "take a while. If it is your own site, --delay 2 goes faster." % robots.delay)
     axe, first, overflow = read(AXE_JS), audit_expression(ctx), overflow_expression(ctx)
     queue, seen, records, skipped = [start], {start}, [], []
-    checked, duplicates = set(), 0
+    checked, duplicates, variants = set(), 0, web.QueryVariants()
     if args.pages:
         with open(args.pages, encoding="utf-8") as fh:
-            queue = [web.normalize_url(u) for u in fh if u.strip()]
+            queue = [web.normalize_url(u, keep_query=True) for u in fh if u.strip()]
         seen = set(queue)
     run_id = str(int(time.time()))
     chrome = browser.open_browser(args.chrome, user_agent=args.user_agent)
@@ -300,8 +313,8 @@ def crawl(start, args, ctx, log):
                                   (" ERROR " + rec["error"]) if rec["error"] else ""))
             if not args.pages:
                 for link in (rec.get("page") or {}).get("links", []):
-                    c = web.clean_page_url(link, start, ctx.skip)
-                    if c and c not in seen:
+                    c = web.clean_page_url(link, start, ctx.skip, keep_query=True)
+                    if c and c not in seen and variants.allow(c):
                         seen.add(c)
                         queue.append(c)
             if queue:
@@ -353,7 +366,9 @@ def same_site_host(a, b, ctx):
     return False
 
 
-def check_pdfs(records, start, ctx, log, limit=200, max_bytes=40 << 20, gap=1.0):
+def check_pdfs(records, start, ctx, log, limit=200, max_bytes=40 << 20, gap=1.0, robots=None):
+    """Download and read the site's own PDFs: on the site's host and under its folder, paced
+    like the pages, and only where robots.txt allows."""
     s = urllib.parse.urlsplit(start)
     found = {}
     for rec in records:
@@ -361,18 +376,25 @@ def check_pdfs(records, start, ctx, log, limit=200, max_bytes=40 << 20, gap=1.0)
             p = urllib.parse.urlsplit(d["href"])
             if not p.path.lower().endswith(".pdf"):
                 continue
-            # Only the site's own files: someone else's PDF is not this editor's to fix.
-            if not same_site_host(p.netloc, s.netloc, ctx):
+            # Only this site's files: a PDF on another site, or in another folder of the same
+            # host, is not this editor's to fix.
+            if not same_site_host(p.netloc, s.netloc, ctx) or not p.path.startswith(s.path):
                 continue
             url = urllib.parse.urlunsplit((s.scheme, s.netloc, p.path, "", ""))
             found.setdefault(url, {"url": url, "pages": [], "text": d["text"], "where": d["where"],
-                                   "kind": d["kind"]})
+                                   "kind": d["kind"], "kinds": []})
+            if d.get("kind") not in found[url]["kinds"]:
+                found[url]["kinds"].append(d.get("kind"))
             if rec["url"] not in found[url]["pages"]:
                 found[url]["pages"].append(rec["url"])
     out, pacer = [], web.Pacer(gap)
     for i, (url, info) in enumerate(sorted(found.items())):
         if i >= limit:
             info["error"] = "not checked (more than %d PDFs)" % limit
+            out.append(info)
+            continue
+        if robots is not None and not robots.allowed(url):
+            info["error"] = "not downloaded, because %s" % robots.stay_out()
             out.append(info)
             continue
         try:
@@ -459,6 +481,14 @@ def fill_in_template(f):
     return len(blanks) >= 2 and any(re.search(r"\byour?\b", b, re.I) for b in blanks)
 
 
+def flat_selector(value):
+    """axe names an element with a CSS selector, or for an element inside a shadow root with a
+    list of selectors from the outer host inward; either way, one string."""
+    if isinstance(value, (list, tuple)):
+        return " ".join(flat_selector(v) for v in value)
+    return value if isinstance(value, str) else ""
+
+
 def decide_axe(ctx, rec):
     out = []
     axe = rec.get("axe") or {}
@@ -471,7 +501,8 @@ def decide_axe(ctx, rec):
                            if ev.get("contrastRatio") else "")
             if not f.get("text"):
                 f["text"] = element_hint(n.get("html") or "")
-            known = known_issue(ctx, rule, " ".join([n.get("html", ""), n.get("selector", "")] + (n.get("ancestry") or [])))
+            known = known_issue(ctx, rule, " ".join([n.get("html") or "", flat_selector(n.get("selector")),
+                                                      flat_selector(n.get("ancestry"))]))
             if known:
                 out.append(item(ctx, rec, check, TEAM, known[1], f, owner=known[0]))
             elif rule == "color-contrast" and n.get("hidden"):
@@ -582,6 +613,14 @@ def decide_pdfs(ctx, pdfs):
             out.append(item(ctx, rec, "pdf-untagged", CHECK, "The PDF is encrypted, so its tags cannot be read.", f,
                             pdf=p["url"], ask="Open the PDF and run your PDF editor's accessibility check.",
                             title="PDFs that could not be checked"))
+        elif not any(k in EDITABLE_KINDS + ("unknown",) for k in (p.get("kinds") or [p.get("kind")])):
+            # Linked only from the theme or a generated listing: an editor cannot replace it.
+            if not p.get("tagged"):
+                out.append(item(ctx, rec, "pdf-untagged", TEAM, "No structure tree (untagged), in a file "
+                                "the theme links to.", f, pdf=p["url"], owner=ctx.team))
+            if not p.get("title"):
+                out.append(item(ctx, rec, "pdf-no-title", TEAM, "No document title in the PDF, in a file "
+                                "the theme links to.", f, pdf=p["url"], owner=ctx.team))
         else:
             if not p.get("tagged"):
                 out.append(item(ctx, rec, "pdf-untagged", FIX, "No structure tree (untagged).", f, pdf=p["url"]))
@@ -1060,8 +1099,9 @@ def cmd_scan(args):
     out_dir = args.out or os.path.join(default_out("checkups"), "%s-%s" % (web.site_slug(site), datetime.date.today().isoformat()))
     os.makedirs(out_dir, exist_ok=True)
     log("Checking %s, up to %d pages" % (site, args.max_pages))
-    records, left, skipped = crawl(site, args, ctx, log)
-    pdfs = [] if args.no_pdfs else check_pdfs(records, site, ctx, log)
+    robots = web.Robots(site, ignore=args.ignore_robots)
+    records, left, skipped = crawl(site, args, ctx, log, robots=robots)
+    pdfs = [] if args.no_pdfs else check_pdfs(records, site, ctx, log, gap=page_gap(args, robots, ctx), robots=robots)
     meta = {"site": site, "date": datetime.date.today().isoformat(), "left": left, "max_pages": args.max_pages,
             "profile": ctx.profile.get("_names") or [], "robots_skipped": skipped, "version": VERSION}
     save_records(os.path.join(out_dir, "pages.jsonl"), records, pdfs, meta)

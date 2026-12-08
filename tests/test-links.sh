@@ -748,6 +748,44 @@ named.parse("User-agent: *\nDisallow: /\n\nUser-agent: site-optimization\nDisall
 check(named.allowed("https://x.test/yes/") and not named.allowed("https://x.test/nope/"),
       "a group naming site-optimization did not replace the * group")
 
+# --- a page that names its character set only in a <meta> tag is read in that set
+latin = L.Result("ok", 200, "", (), "https://x.test/", ctype="text/html",
+                 body='<html><head><meta charset="iso-8859-1"></head><body><a href="/caf\u00e9/">Caf\u00e9</a></body></html>'.encode("latin-1"))
+check("/caf\u00e9/" in L.decode(latin), "a Latin-1 page declared in <meta> was read as UTF-8")
+old = L.Result("ok", 200, "", (), "https://x.test/", ctype="text/html",
+               body=b'<meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><p>\x93quoted\x94</p>')
+check("\u201cquoted\u201d" in L.decode(old), "an http-equiv charset was not used")
+
+# --- a query string that selects a page is kept; tracking and reply links are not
+check(web.clean_page_url("https://x.test/?page_id=12&utm_source=mail", "https://x.test/", keep_query=True)
+      == "https://x.test/?page_id=12", "?page_id was dropped or a tracking parameter kept")
+check(web.clean_page_url("https://x.test/news/a/?replytocom=5#respond", "https://x.test/", keep_query=True)
+      == "https://x.test/news/a/", "a comment reply link was taken for another page")
+check(web.normalize_url("https://x.test/events/?id=5", keep_query=True) == "https://x.test/events/?id=5",
+      "one page's address lost its query string")
+check(web.page_label("https://x.test/?page_id=12", "https://x.test/") == "?page_id=12", "a query page was labeled the home page")
+qv = web.QueryVariants(limit=2)
+check([qv.allow("https://x.test/cal/?m=%d" % m) for m in (1, 2, 3, 1)] == [True, True, False, True] and qv.skipped == 1,
+      "query variants of one path were not capped")
+
+# --- an Elementor widget wrapper is page content, not a WordPress widget
+def kind_of(cls):
+    for test, _where, kind in L.EDITABLE:
+        if test("div", cls, ""):
+            return kind
+    return None
+check(kind_of("elementor-widget elementor-widget-text-editor") != "widget", "elementor-widget was taken for a widget")
+check(kind_of("widget widget_text") == "widget" and kind_of("widget_recent_entries") == "widget",
+      "a WordPress widget was not recognized")
+
+# --- a site address typed with capitals or an international name matches the links a browser reports
+for typed, want in (("WWW.Example.EDU/dept", "https://www.example.edu/dept/"),
+                    ("https://b\u00fccher.example/x/", "https://xn--bcher-kva.example/x/"),
+                    ("http://LOCALHOST:8080/a", "http://localhost:8080/a/")):
+    check(web.normalize_url(typed) == want, "%s normalized to %r, not %r" % (typed, web.normalize_url(typed), want))
+check(web.in_site("https://www.example.edu/dept/about/", web.normalize_url("WWW.Example.EDU/dept")),
+      "a link on a site typed in capitals was taken as outside it")
+
 # --- a robots.txt that cannot be read: a server error or no answer closes the site after one
 # retry (RFC 9309 section 2.3.1.4); a missing file allows everything
 down = Server(lambda h, nth: (503, {"Content-Type": "text/plain"}, "busy"))
