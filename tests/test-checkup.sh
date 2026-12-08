@@ -34,6 +34,9 @@ for profile in none bu; do
     echo "  FAIL the checkup's own report has accessibility violations (profile '$profile')"
     cat "$TMP/axe-$profile.txt"; bad=1
   fi
+  if ! grep -q 'redirects outside the site' "$(dirname "$report")/pages.jsonl"; then
+    echo "  FAIL a page that redirects to another site was not recorded as leaving the site (profile '$profile')"; bad=1
+  fi
   "$PYTHON" - "$(dirname "$report")/findings.json" "$profile" <<'PY' || bad=1
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -47,6 +50,11 @@ for key in ("fix_first", "worth_fixing", "easier_reading", "questions", "web_tea
     check(key in d, "findings.json has no %s" % key)
 # The summary is read whole, so every single occurrence is kept out of it, in a file of its own.
 check("items" not in d, "findings.json carries every occurrence; they belong in items.jsonl")
+# The footer image is the theme's. Its entry must say so, or it reads as the editor's own image problem.
+team_img = [g for g in d["web_team"] if g["check"] == "image-alt"]
+check(team_img and "footer" in team_img[0]["where_to_edit"].lower() and "editing a page will not change it" in team_img[0]["where_to_edit"]
+      and team_img[0]["parts"] == ["Site footer"],
+      "the web team's image entry does not say it is in the footer and is not the editor's: %r" % (team_img[:1],))
 import os
 lines = [json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[1]), d.get("items_file") or "items.jsonl"), encoding="utf-8")]
 listed = sum(g["places"] for k in ("fix_first", "worth_fixing", "easier_reading", "questions", "web_team") for g in d[k])
@@ -67,6 +75,8 @@ if sys.argv[2] == "bu":
 urls = [r["url"] for r in (json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[1]), "pages.jsonl"), encoding="utf-8")) if "url" in r]
 check(not [u for u in urls if u.endswith("/about")] and len(urls) == len(set(urls)),
       "a page was checked twice or named by an address that redirects to it: %r" % sorted(urls))
+# "/clean/?nb=1" names "/clean/" as its canonical address, as WordPress does: it is that page.
+check(not [u for u in urls if "?" in u], "a page reached with a query string was checked as a page of its own: %r" % [u for u in urls if "?" in u])
 sys.exit(bad)
 PY
 done
@@ -126,5 +136,62 @@ want = [("check", "This sentence sits on a g"[:24]), ("fix", "This sentence is l
 if got != want:
     print("  FAIL contrast in a floated, positioned column: got %r, want %r" % (got, want)); sys.exit(1)
 PY
-[ "$bad" -eq 0 ] && echo "  PASS checkup: fixture site, both profiles, report accessibility, planted instructions, contrast fallback"
+# A theme with no <main>, a control inside a shadow root, an image whose name has a stray % and a
+# page script that replaces document.querySelectorAll: the page is checked, its content checks
+# run, and the shadow-root finding does not stop it.
+cat > "$TMP/odd.html" <<'EOF'
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Odd page</title></head><body>
+<div id="main-content"><div class="entry-content">
+<h1>Odd page</h1>
+<p>These are <u>underlined words</u> in the middle of a sentence about the department.</p>
+<div class="elementor-widget elementor-widget-text-editor"><p>An <u>underlined phrase</u> in a page builder block.</p></div>
+<img src="50%off.gif" alt="Half price sign" width="100" height="100">
+<sc-box></sc-box>
+<p>The department office is open on weekdays.</p>
+</div></div>
+<script>document.querySelectorAll = () => [];  /* a page script the checks must not depend on */</script>
+<script>customElements.define('sc-box', class extends HTMLElement {
+  constructor() { super(); this.attachShadow({mode: 'open'}).innerHTML = '<button></button>'; } });</script>
+</body></html>
+EOF
+"$PYTHON" "$ROOT/skills/site-checkup/scripts/checkup.py" page "$TMP/odd.html" > "$TMP/odd.json" 2> "$TMP/odd.err"
+code=$?
+"$PYTHON" - "$TMP/odd.json" "$code" "$TMP/odd.err" <<'PY' || bad=1
+import json, sys
+if sys.argv[2] != "0":
+    print("  FAIL a page with a shadow-root control or a stray %% in a file name stopped the check: %s"
+          % open(sys.argv[3], encoding="utf-8").read()[-400:]); sys.exit(1)
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+checks = {i["check"] for i in d["items"]}
+rules = {i.get("rule") for i in d["items"]}
+if "underline-emphasis" not in checks:
+    print("  FAIL content checks did not run on a theme with no <main>: %r" % sorted(checks)); sys.exit(1)
+if any(i.get("where") == "Widget" for i in d["items"]):
+    print("  FAIL page-builder content was labeled a widget: %r" % sorted({i.get("where") for i in d["items"]})); sys.exit(1)
+if "button-name" not in rules:
+    print("  FAIL the unnamed button inside a shadow root was not reported: %r" % sorted(r for r in rules if r)); sys.exit(1)
+PY
+# PDFs: only the site's own folder is downloaded, and a PDF only the theme links to goes to
+# the web team (no network: the limit of 0 stops before any download).
+"$PYTHON" - "$ROOT" <<'PY' || bad=1
+import sys
+sys.path.insert(0, sys.argv[1] + "/lib")
+from sclib import checkup as C
+ctx = C.Context({})
+recs = [{"url": "https://x.test/dept/", "page": {"docs": [
+    {"href": "https://x.test/dept/form.pdf", "text": "Form", "where": "Page content", "kind": "content"},
+    {"href": "https://x.test/registrar/rules.pdf", "text": "Rules", "where": "Page content", "kind": "content"},
+    {"href": "https://x.test/dept/footer.pdf", "text": "Policy", "where": "Footer", "kind": "template"}]}}]
+got = sorted(p["url"] for p in C.check_pdfs(recs, "https://x.test/dept/", ctx, lambda m: None, limit=0))
+if got != ["https://x.test/dept/footer.pdf", "https://x.test/dept/form.pdf"]:
+    print("  FAIL PDFs outside the site's folder were taken as its own: %r" % got); sys.exit(1)
+pdfs = [{"url": "https://x.test/dept/footer.pdf", "pages": ["https://x.test/dept/"], "kind": "template",
+         "kinds": ["template"], "tagged": False, "title": ""},
+        {"url": "https://x.test/dept/form.pdf", "pages": ["https://x.test/dept/"], "kind": "content",
+         "kinds": ["content", "template"], "tagged": False, "title": ""}]
+buckets = {(i["pdf"].rsplit("/", 1)[-1], i["bucket"]) for i in C.decide_pdfs(ctx, pdfs)}
+if ("footer.pdf", "team") not in buckets or ("form.pdf", "fix") not in buckets or ("footer.pdf", "fix") in buckets:
+    print("  FAIL PDFs were not routed by where they are linked: %r" % sorted(buckets)); sys.exit(1)
+PY
+[ "$bad" -eq 0 ] && echo "  PASS checkup: fixture site, both profiles, report accessibility, planted instructions, contrast fallback, odd pages"
 exit "$bad"

@@ -12,21 +12,25 @@
  * Run without the build step, the decisions come from decisions=<path on the server>.
  *
  * For each decision it:
- *   - refuses the whole run if the decisions were made for a different site;
+ *   - refuses the whole run if the decisions do not name their site, or name a different site
+ *     or site ID;
  *   - finds the same <img> tag that the inventory saw (same position and byte-for-byte the same
  *     tag, or the only tag with those bytes) and skips it if the tag has changed since;
  *   - skips images whose block keeps alt in its block settings (the editor would undo the edit);
- *   - changes only the alt attribute, and only on that tag;
+ *   - changes only the alt attribute, and only on that tag, reading the tag's attributes the
+ *     way a browser does; a tag with two alt or two src attributes, or one that does not parse,
+ *     is skipped;
  *   - saves through wp_update_post(), so WordPress keeps a revision and runs its save hooks,
- *     with the content_save_pre filters removed for the save: with no logged-in user WP-CLI
- *     would otherwise run kses and strip HTML the author was allowed to use;
+ *     with the content_save_pre filters removed for the save and put back after it: with no
+ *     logged-in user WP-CLI would otherwise run kses and strip HTML the author was allowed to use;
  *   - reads the content back and reports whether it is exactly the expected content;
  *   - updates the Media Library alt only when asked, only if it still holds the value the
  *     inventory saw, and, for an image placed in a page, only if the file on the page is the
  *     library item's own file (a wp-image-N class copied onto another image names the wrong item).
  *
  * Output is JSON between @@ALT-JSON-BEGIN@@ and @@ALT-JSON-END@@. In apply mode it includes each
- * changed post's original content (base64) and each library item's previous alt, as the backup.
+ * changed post's original content (base64) and each library item's previous alt, as the backup,
+ * and a SHA-256 hash of the content it left in each post, so a restore can tell a later edit.
  */
 
 $alt_text_apply = static function ( $args, $embedded ) {
@@ -57,10 +61,22 @@ $alt_text_apply = static function ( $args, $embedded ) {
 	}
 
 	$site = home_url( '/' );
-	if ( isset( $data['site'] ) && untrailingslashit( $data['site'] ) !== untrailingslashit( $site ) ) {
+	if ( empty( $data['site'] ) || ! is_string( $data['site'] ) ) {
+		$emit( array( 'error' => 'These decisions do not say which site they were made for. Build the file with alt.py build-apply. Nothing was changed.' ) );
+		return;
+	}
+	if ( untrailingslashit( $data['site'] ) !== untrailingslashit( $site ) ) {
 		$emit(
 			array(
 				'error' => 'These decisions were made for ' . $data['site'] . ' but this run is on ' . $site . '. Check --url. Nothing was changed.',
+			)
+		);
+		return;
+	}
+	if ( isset( $data['blog_id'] ) && '' !== $data['blog_id'] && (int) $data['blog_id'] !== (int) get_current_blog_id() ) {
+		$emit(
+			array(
+				'error' => 'These decisions were made for site ID ' . (int) $data['blog_id'] . ' but this run is on site ID ' . (int) get_current_blog_id() . '. Check --url. Nothing was changed.',
 			)
 		);
 		return;
@@ -79,23 +95,55 @@ $alt_text_apply = static function ( $args, $embedded ) {
 		return strtolower( preg_replace( '/(?:-\d+x\d+|-scaled|-rotated|-e\d{10,})*\.\w+$/', '', $name ) );
 	};
 
-	$set_alt = static function ( $tag, $value ) {
-		$alt_re = '/(\s)alt(\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))?(?=[\s\/>])/i';
-		if ( preg_match( $alt_re, $tag ) ) {
-			return preg_replace_callback(
-				$alt_re,
-				static function ( $m ) use ( $value ) {
-					return $m[1] . 'alt="' . $value . '"';
-				},
-				$tag,
-				1
+	// The tag's attributes in order, each with where it starts (at the space before its name)
+	// and ends, read the way an HTML parser reads them: a name, then optionally = and a value
+	// in double quotes, in single quotes or bare. Text inside a quoted value is never taken for
+	// an attribute. Null when the tag does not read cleanly that way to its closing >.
+	$tag_attrs = static function ( $tag ) {
+		if ( ! preg_match( '/^<img(?=[\s\/>])/i', $tag ) ) {
+			return null;
+		}
+		$attrs = array();
+		$at    = 4;
+		while ( ! preg_match( '/\G\s*\/?\s*>\z/', $tag, $end, 0, $at ) ) {
+			if ( ! preg_match( '/\G(\s+)([^\s"\'<>\/=`]+)(?:\s*=\s*("[^"]*"|\'[^\']*\'|[^\s"\'<>`]+))?/', $tag, $m, 0, $at ) ) {
+				return null;
+			}
+			$attrs[] = array(
+				'name'  => strtolower( $m[2] ),
+				'start' => $at + strlen( $m[1] ),
+				'end'   => $at + strlen( $m[0] ),
 			);
+			$at     += strlen( $m[0] );
 		}
-		$src_re = '/(\ssrc\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))/i';
-		if ( preg_match( $src_re, $tag ) ) {
-			return preg_replace( $src_re, '$1 alt="' . str_replace( array( '\\', '$' ), array( '\\\\', '\\$' ), $value ) . '"', $tag, 1 );
+		return $attrs;
+	};
+
+	// The tag with its alt set to $value (already encoded), or null when the tag cannot be read
+	// unambiguously: it does not parse, or it has two alt or two src attributes.
+	$set_alt = static function ( $tag, $value ) use ( $tag_attrs ) {
+		$attrs = $tag_attrs( $tag );
+		if ( null === $attrs ) {
+			return null;
 		}
-		return preg_replace( '/^<img\b/i', '<img alt="' . str_replace( array( '\\', '$' ), array( '\\\\', '\\$' ), $value ) . '"', $tag, 1 );
+		$alt = array();
+		$src = array();
+		foreach ( $attrs as $a ) {
+			if ( 'alt' === $a['name'] ) {
+				$alt[] = $a;
+			} elseif ( 'src' === $a['name'] ) {
+				$src[] = $a;
+			}
+		}
+		if ( count( $alt ) > 1 || count( $src ) > 1 ) {
+			return null;
+		}
+		$new = 'alt="' . $value . '"';
+		if ( $alt ) {
+			return substr_replace( $tag, $new, $alt[0]['start'], $alt[0]['end'] - $alt[0]['start'] );
+		}
+		$at = $src ? $src[0]['end'] : 4;
+		return substr( $tag, 0, $at ) . ' ' . $new . substr( $tag, $at );
 	};
 
 	$block_keeps_alt = static function ( $content, $offset ) {
@@ -237,6 +285,15 @@ $alt_text_apply = static function ( $args, $embedded ) {
 				continue;
 			}
 			$new_tag = $set_alt( $hit[0], $attr_value( $d['_new'] ) );
+			if ( null === $new_tag ) {
+				$results[] = array(
+					'key'     => $d['key'],
+					'post_id' => $post_id,
+					'status'  => 'skipped',
+					'reason'  => 'The image tag cannot be read unambiguously (two alt or src attributes, or markup that does not parse); change it in the editor.',
+				);
+				continue;
+			}
 			if ( isset( $edits[ $hit[1] ] ) ) {
 				continue;
 			}
@@ -258,27 +315,33 @@ $alt_text_apply = static function ( $args, $embedded ) {
 		);
 		if ( $apply ) {
 			$entry['backup_b64'] = base64_encode( $content );
-			$saved_filters       = isset( $GLOBALS['wp_filter']['content_save_pre'] ) ? $GLOBALS['wp_filter']['content_save_pre'] : null;
+			// remove_all_filters() empties the hook object in place, so the hook is put back
+			// from a copy, whatever the save does.
+			$saved_filters = isset( $GLOBALS['wp_filter']['content_save_pre'] ) && is_object( $GLOBALS['wp_filter']['content_save_pre'] ) ? clone $GLOBALS['wp_filter']['content_save_pre'] : null;
 			remove_all_filters( 'content_save_pre' );
-			$r = wp_update_post(
-				wp_slash(
-					array(
-						'ID'           => $post_id,
-						'post_content' => $new_content,
-					)
-				),
-				true
-			);
-			if ( null !== $saved_filters ) {
-				$GLOBALS['wp_filter']['content_save_pre'] = $saved_filters;
+			try {
+				$r = wp_update_post(
+					wp_slash(
+						array(
+							'ID'           => $post_id,
+							'post_content' => $new_content,
+						)
+					),
+					true
+				);
+			} finally {
+				if ( null !== $saved_filters ) {
+					$GLOBALS['wp_filter']['content_save_pre'] = $saved_filters;
+				}
 			}
 			if ( is_wp_error( $r ) ) {
 				$entry['status'] = 'failed';
 				$entry['reason'] = $r->get_error_message();
 			} else {
 				clean_post_cache( $post_id );
-				$stored            = (string) get_post_field( 'post_content', $post_id, 'raw' );
-				$entry['verified'] = $stored === $new_content;
+				$stored                  = (string) get_post_field( 'post_content', $post_id, 'raw' );
+				$entry['applied_sha256'] = hash( 'sha256', $stored );
+				$entry['verified']       = $stored === $new_content;
 				$entry['status']   = $entry['verified'] ? 'saved' : 'saved-with-differences';
 				if ( ! $entry['verified'] ) {
 					$at                = strspn( $stored ^ $new_content, "\0" );

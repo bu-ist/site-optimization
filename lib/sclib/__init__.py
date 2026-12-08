@@ -25,3 +25,14 @@ AGENT_TOKEN = "site-optimization/%s (+%s)" % (VERSION, PROJECT_URL)
 def default_out(kind):
     """~/Documents/site-optimization/<kind>, the one place reports are written unless told otherwise."""
     return os.path.join(os.path.expanduser("~"), "Documents", "site-optimization", kind)
+
+
+def run_folder(kind, name):
+    """A folder under default_out(kind) for one run: <name>, or <name>-2, -3 and so on when a run
+    the same day already wrote there, so a second run never overwrites the first one's report."""
+    base = os.path.join(default_out(kind), name)
+    path, n = base, 1
+    while os.path.isdir(path) and os.listdir(path):
+        n += 1
+        path = "%s-%d" % (base, n)
+    return path

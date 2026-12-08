@@ -42,7 +42,8 @@ files over 40 MB.
 
 For one PDF, the result is shown in the conversation and no file is written unless you ask
 for one. For several PDFs, three files go in `site-optimization/pdfs` in your Documents folder: a
-report to open in your browser, a workbook to work through, and a data file Claude reads.
+report to open in your browser, a workbook to work through, and a data file Claude reads. A second
+check on the same day gets its own files, ending in `-2`, so the first report is kept.
 
 The start of the result for a three-page test PDF with no tags. The lines were wrapped and
 the rest of the result was left out. Nothing else was changed.

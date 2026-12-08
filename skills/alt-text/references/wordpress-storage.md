@@ -85,20 +85,26 @@ is not proof of theme output: some blocks and hand-written HTML carry no such cl
 
 `alt-apply.php` is a dry run unless given `apply=1`. Per post, it:
 
-1. Refuses the whole run if the decisions were made for another site (a `home_url()` check),
-   so a wrong `--url` changes nothing.
+1. Refuses the whole run if the decisions do not name their site, or were made for another
+   site (a `home_url()` check) or another site ID (`get_current_blog_id()`, when the decisions
+   carry one), so a wrong `--url` changes nothing.
 2. Finds the tag the inventory saw: same position and the same bytes, or else the only tag
    with those bytes. If the page was edited since, the tag is skipped with "changed since the
    inventory".
 3. Skips an image whose enclosing block keeps alt in its block settings (JSON in the block
    comment): rewriting the HTML alone would be undone by the editor.
-4. Replaces only the `alt` attribute of that tag, or inserts one after `src`. Values are
-   encoded the way the block editor encodes them (`&`, `"`, `<`, `>`).
+4. Replaces only the `alt` attribute of that tag, or inserts one after `src`. The tag's
+   attributes are read in order as a browser reads them, so `alt=` or `src=` inside another
+   attribute's quoted value is never taken for the attribute. A tag with two `alt` or two `src`
+   attributes, or one that does not read cleanly, is skipped with a reason. Values are encoded
+   the way the block editor encodes them (`&`, `"`, `<`, `>`).
 5. Saves with `wp_update_post()`, so WordPress stores a revision and fires its usual save
    hooks. During the save it removes the `content_save_pre` filters. With no logged-in user,
    WP-CLI would otherwise run kses (`wp-includes/kses.php`, `kses_init()`), which strips
    iframes, scripts and other HTML the author was allowed to use. Removing the filters keeps
-   the save to exactly the alt change.
+   the save to exactly the alt change. `remove_all_filters()` empties the hook object in place
+   (`WP_Hook::remove_all_filters()`), so the script keeps a copy of the hook and puts it back
+   after each save, also when the save fails.
 6. Reads the content back and compares it, byte for byte, with what it meant to save. A
    mismatch is reported as `saved-with-differences` with the place it starts, and `report`
    exits 2.
@@ -111,13 +117,18 @@ names the wrong item, so `build-apply` stops when one ID is carried by more than
 the apply skips a mismatch and gives the reason, in a dry run as well. The page's own alt is
 written either way.
 
-In apply mode the output carries each changed post's original content (base64) and each
-library item's previous alt. `alt.py report` writes them to files: the backup for anything a
-revision does not cover.
+In apply mode the output carries each changed post's original content (base64), a SHA-256
+hash of the content the apply left in the post (`applied_sha256`), and each library item's
+previous alt. `alt.py report` writes them to files: the backup for anything a revision does not
+cover.
 
 To undo: `alt.py build-restore apply-result-<time>.json -o restore-run.php`, then run it like
 the apply (dry run, then `apply=1`). It puts back each page from its backup and each library
-alt the apply changed, with the same save, and leaves alone anything edited again since.
+alt the apply changed, with the same save, and leaves alone anything edited again since: a
+page whose content no longer matches `applied_sha256` is reported as "changed since the apply,
+not restored", and a result without that hash restores no page. It refuses a backup that does
+not name its site or names another site ID, and skips a backup that is empty or not valid
+base64 and a library item that is not an attachment.
 Revisions in wp-admin are the fallback. Do not restore with a plain
 `wp post update <ID> <file>`: with no user it runs kses and strips iframes and other HTML
 from the page you are trying to restore.

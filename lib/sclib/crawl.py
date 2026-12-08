@@ -25,8 +25,22 @@ FILE_EXT = re.compile(r"\.(pdf|docx?|xlsx?|pptx?|csv|txt|rtf|zip|png|jpe?g|gif|s
 LOGIN = re.compile(r"wp-login\.php|/idp/|/saml|/oauth|/cas/login|accounts\.google\.com|login\.microsoftonline\.com", re.I)
 
 
-def normalize_url(url):
-    """A site address as typed, made whole: scheme added, a folder path given its slash."""
+# Campaign and click parameters, and WordPress's reply, share and print links: the same page
+# under another address.
+TRACKING = re.compile(r"^(utm_[a-z0-9_]*|fbclid|gclid|mc_cid|mc_eid|replytocom|share|print|amp)$", re.I)
+# Calendars and filters make endless addresses for one page; a few of each are enough.
+MAX_QUERY_VARIANTS = 5
+
+
+def page_query(query):
+    """A query string without its tracking parameters; what is left can select another page
+    (WordPress's ?page_id=12, for one)."""
+    return "&".join(part for part in query.split("&") if part and not TRACKING.match(part.split("=", 1)[0]))
+
+
+def normalize_url(url, keep_query=False):
+    """A site address as typed, made whole: scheme added, a folder path given its slash. With
+    `keep_query`, for one page's address, a query string that selects the page is kept."""
     url = url.strip()
     if "://" not in url:
         url = "https://" + url
@@ -35,7 +49,25 @@ def normalize_url(url):
     last = path.rsplit("/", 1)[-1]
     if not path.endswith("/") and "." not in last:
         path += "/"
-    return urllib.parse.urlunsplit((p.scheme, p.netloc, path, "", ""))
+    return urllib.parse.urlunsplit((p.scheme.lower(), browser_host(p), path,
+                                    page_query(p.query) if keep_query else "", ""))
+
+
+def browser_host(parts):
+    """The host as a browser writes it in links: lowercase, an international name in its ASCII
+    (punycode) form, and the port kept."""
+    host = parts.hostname or ""
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        pass
+    if ":" in host:                           # an IPv6 address keeps its brackets
+        host = "[%s]" % host
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    return host + (":%d" % port if port else "")
 
 
 def site_slug(url):
@@ -50,21 +82,55 @@ def in_site(url, start):
     return p.scheme in ("http", "https") and p.netloc == s.netloc and p.path.startswith(s.path)
 
 
-def clean_page_url(url, start, skip=SKIP_PATH):
-    """The page address a visitor would share: no fragment, no query, inside the site. None
-    for anything that is not a page of this site."""
+def within_site(url, start, aliases=()):
+    """Whether a page a browser landed on is still part of the site that was asked for: an
+    http(s) address on the same host (or one a profile names as the same, such as staging and
+    live) under the start folder. A redirect anywhere else is another site's page."""
+    p, s = urllib.parse.urlsplit(url), urllib.parse.urlsplit(start)
+    if p.scheme not in ("http", "https"):
+        return False
+    a, b = p.netloc.lower(), s.netloc.lower()
+    same = a == b or any(a.replace(x, y) == b.replace(x, y) for x, y in (aliases or ()))
+    return same and (p.path.startswith(s.path) or p.path + "/" == s.path)
+
+
+def clean_page_url(url, start, skip=SKIP_PATH, keep_query=False):
+    """The page address a visitor would share: no fragment, no tracking parameters (with
+    `keep_query`) or no query at all, inside the site. None for anything that is not a page of
+    this site."""
     if not in_site(url, start):
         return None
     p, s = urllib.parse.urlsplit(url), urllib.parse.urlsplit(start)
     if FILE_EXT.search(p.path) or (skip and skip.search(p.path[len(s.path) - 1:])):
         return None
-    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, "", ""))
+    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, page_query(p.query) if keep_query else "", ""))
+
+
+class QueryVariants(object):
+    """Counts the query strings seen for each path, so a calendar or filter page is read a few
+    times and not once per date."""
+
+    def __init__(self, limit=MAX_QUERY_VARIANTS):
+        self.limit, self.seen, self.skipped = limit, {}, 0
+
+    def allow(self, url):
+        p = urllib.parse.urlsplit(url)
+        if not p.query:
+            return True
+        known = self.seen.setdefault(p.path, set())
+        if p.query in known:
+            return True
+        if len(known) >= self.limit:
+            self.skipped += 1
+            return False
+        known.add(p.query)
+        return True
 
 
 def page_label(url, start):
     p, s = urllib.parse.urlsplit(url), urllib.parse.urlsplit(start)
     if p.netloc == s.netloc and p.path.startswith(s.path):
-        return p.path[len(s.path):] or "Home page"
+        return (p.path[len(s.path):] + ("?" + p.query if p.query else "")) or "Home page"
     return url
 
 

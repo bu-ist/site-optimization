@@ -1,0 +1,6 @@
+On page,url,link text,status
+http://127.0.0.1:18082/,http://127.0.0.1:18082/staff-directory/,Staff directory,404 Not Found
+http://127.0.0.1:18082/about/,http://127.0.0.1:18082/reports/2019.pdf,2019 annual report,404 Not Found
+http://127.0.0.1:18082/,http://127.0.0.1:18082/about/,About us,404 Not Found
+http://127.0.0.1:18082/news/,http://127.0.0.1:18082/,Home,404 Not Found
+http://127.0.0.1:18082/about/,http://127.0.0.1:18082/partner/,our partner lab,503 Service Unavailable

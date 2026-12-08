@@ -96,6 +96,34 @@ ctx = L.Context(PROFILE)
 site = L.Site(S, PROFILE)
 
 
+# A second run the same day gets its own folder, and the PDF check its own files, so the
+# first run's report survives for comparison.
+import sclib, datetime as _dt
+from sclib import pdf as P
+_home = tempfile.mkdtemp()
+_old_home = os.environ.get("HOME")
+os.environ["HOME"] = _home
+try:
+    first = sclib.run_folder("checkups", "dept-2026-12-08")
+    os.makedirs(first)
+    check(sclib.run_folder("checkups", "dept-2026-12-08") == first, "an empty folder was not reused")
+    open(os.path.join(first, "findings.json"), "w").close()
+    second = sclib.run_folder("checkups", "dept-2026-12-08")
+    check(second == first + "-2", "a second run the same day would write into the first run's folder: %s" % second)
+    os.makedirs(second)
+    open(os.path.join(second, "findings.json"), "w").close()
+    check(sclib.run_folder("checkups", "dept-2026-12-08") == first + "-3", "a third run did not get -3")
+    _pdfs = os.path.join(_home, "pdfs")
+    _two = [P.triage(b"%PDF-1.4\nnot really a pdf", n, n) for n in ("a.pdf", "b.pdf")]
+    r1 = P.write_reports(_two, _pdfs, date=_dt.date(2026, 12, 8))
+    r2 = P.write_reports(_two, _pdfs, date=_dt.date(2026, 12, 8))
+    check(r1["report"] != r2["report"] and os.path.exists(r1["report"]),
+          "a second PDF check the same day overwrote the first one's report")
+finally:
+    os.environ["HOME"] = _old_home
+    shutil.rmtree(_home, ignore_errors=True)
+
+
 def decide(url, text="link", status="404 not found"):
     item = {"url": url, "page": PAGE, "text": text, "status": status, "redirect": ""}
     return L.decide(item, site, FakeChecker(site, None, ctx.tables))
@@ -360,6 +388,7 @@ def other_sites(h, nth):
 EXT = Server(other_sites)
 
 PAGE_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>%(title)s</title>
+<link rel="canonical" href="%(canonical)s">
 <!--[if lt IE 9]><script src="/ie.js"></script><![endif]-->
 </head><body>
 <header role="banner"><nav aria-label="Main"><ul class="menu">
@@ -391,7 +420,8 @@ HOME = """
 """
 PAGES = {
     "/": ("Home", HOME),
-    "/about/": ("About", '<p>Back to the <a href="/">home page</a>. Meet the <a href="/staff/">staff</a>.</p>'),
+    "/about/": ("About", '<p>Back to the <a href="/">home page</a>. Meet the <a href="/staff/">staff</a>. '
+                         'Read <a href="/history/?nb=1">how we began</a>.</p>'),
     "/staff/": ("Staff", '<p>Our staff and <a href="/old-history/">our history</a>.</p>'),
     "/history/": ("History", '<p>The <a href="/history-gone/">founding letter</a>.</p>'),
     "/cal/": ("Calendar", "<p>%s</p>" % " ".join('<a href="/cal/?month=%d">Month %d</a>' % (m, m) for m in range(1, 9))),
@@ -426,11 +456,14 @@ def the_site(h, nth):
         return html("Sorry, you are not allowed to preview drafts.", 403)
     if path == "/media/ok.gif":
         return 200, {"Content-Type": "image/gif"}, "GIF89a"
+    if path == "/history/?nb=1":   # WordPress answers ?nb=1 with the page itself, canonical link and all
+        path = "/history/"
     if path in PAGES:
         title, body = PAGES[path]
         if path.startswith("/slow/"):
             return html("<html><body><main>%s</main></body></html>" % body)
-        return html(PAGE_HTML % {"title": title, "body": body % {"ext": EXT.base} if path == "/" else body, "ext": EXT.base})
+        return html(PAGE_HTML % {"title": title, "body": body % {"ext": EXT.base} if path == "/" else body, "ext": EXT.base,
+                                 "canonical": path})
     return html("<html><body><h1>Page not found</h1></body></html>", 404)
 
 
@@ -598,6 +631,9 @@ check(contacted == {"127.0.0.1"}, "the scan contacted another host: %r" % (conta
 on_pages = {r["On page"] for r in CSV}
 check(BASE + "old-history/" not in on_pages and BASE + "history/" in on_pages,
       "a page was named by the address that redirects to it: %r" % sorted(p for p in on_pages if "history" in p))
+# --- and one reached with a query string by its canonical address, read once
+check(not [p for p in on_pages if "?nb=1" in p] and len([r for r in CSV if r["url"].endswith("/history-gone/")]) == 1,
+      "a page reached as ?nb=1 was read as a page of its own: %r" % sorted(r["On page"] for r in CSV if r["url"].endswith("/history-gone/")))
 
 # --- --max-pages counts pages read: missing pages and redirects requested on the way do not use it up
 check(len(CRAWL["page_list"]) > pages_read, "the fixture site no longer has addresses that are not pages")
@@ -747,6 +783,44 @@ named.ignore = False
 named.parse("User-agent: *\nDisallow: /\n\nUser-agent: site-optimization\nDisallow: /nope/\n")
 check(named.allowed("https://x.test/yes/") and not named.allowed("https://x.test/nope/"),
       "a group naming site-optimization did not replace the * group")
+
+# --- a page that names its character set only in a <meta> tag is read in that set
+latin = L.Result("ok", 200, "", (), "https://x.test/", ctype="text/html",
+                 body='<html><head><meta charset="iso-8859-1"></head><body><a href="/caf\u00e9/">Caf\u00e9</a></body></html>'.encode("latin-1"))
+check("/caf\u00e9/" in L.decode(latin), "a Latin-1 page declared in <meta> was read as UTF-8")
+old = L.Result("ok", 200, "", (), "https://x.test/", ctype="text/html",
+               body=b'<meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><p>\x93quoted\x94</p>')
+check("\u201cquoted\u201d" in L.decode(old), "an http-equiv charset was not used")
+
+# --- a query string that selects a page is kept; tracking and reply links are not
+check(web.clean_page_url("https://x.test/?page_id=12&utm_source=mail", "https://x.test/", keep_query=True)
+      == "https://x.test/?page_id=12", "?page_id was dropped or a tracking parameter kept")
+check(web.clean_page_url("https://x.test/news/a/?replytocom=5#respond", "https://x.test/", keep_query=True)
+      == "https://x.test/news/a/", "a comment reply link was taken for another page")
+check(web.normalize_url("https://x.test/events/?id=5", keep_query=True) == "https://x.test/events/?id=5",
+      "one page's address lost its query string")
+check(web.page_label("https://x.test/?page_id=12", "https://x.test/") == "?page_id=12", "a query page was labeled the home page")
+qv = web.QueryVariants(limit=2)
+check([qv.allow("https://x.test/cal/?m=%d" % m) for m in (1, 2, 3, 1)] == [True, True, False, True] and qv.skipped == 1,
+      "query variants of one path were not capped")
+
+# --- an Elementor widget wrapper is page content, not a WordPress widget
+def kind_of(cls):
+    for test, _where, kind in L.EDITABLE:
+        if test("div", cls, ""):
+            return kind
+    return None
+check(kind_of("elementor-widget elementor-widget-text-editor") != "widget", "elementor-widget was taken for a widget")
+check(kind_of("widget widget_text") == "widget" and kind_of("widget_recent_entries") == "widget",
+      "a WordPress widget was not recognized")
+
+# --- a site address typed with capitals or an international name matches the links a browser reports
+for typed, want in (("WWW.Example.EDU/dept", "https://www.example.edu/dept/"),
+                    ("https://b\u00fccher.example/x/", "https://xn--bcher-kva.example/x/"),
+                    ("http://LOCALHOST:8080/a", "http://localhost:8080/a/")):
+    check(web.normalize_url(typed) == want, "%s normalized to %r, not %r" % (typed, web.normalize_url(typed), want))
+check(web.in_site("https://www.example.edu/dept/about/", web.normalize_url("WWW.Example.EDU/dept")),
+      "a link on a site typed in capitals was taken as outside it")
 
 # --- a robots.txt that cannot be read: a server error or no answer closes the site after one
 # retry (RFC 9309 section 2.3.1.4); a missing file allows everything

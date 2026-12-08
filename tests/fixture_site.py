@@ -24,6 +24,7 @@ HEAD = """<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>%(title)s | Fixture Department</title>
+<link rel="canonical" href="/%(path)s">
 <style>
 body{margin:0;font:16px/1.5 sans-serif;color:#111;background:#fff}
 header,footer,main,aside{padding:12px 20px} a{color:#0b4f9e} nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:24px}
@@ -69,7 +70,8 @@ PAGES = {
   <a href="/programs/">what we teach</a>.</p>
   <div class="wp-block-carousel carousel"><p>Slide one</p><p>Slide two</p></div>
   <h2>News</h2>
-  <p>Applications for next year open in the fall.</p>
+  <p>Applications for next year open in the fall. Some courses are taught with
+  <a href="/goes-away/">our partner school</a>. Plan <a href="/clean/?nb=1">your visit</a>.</p>
 """, [("motion-carousel", "check")]),
 
     "about/": ("About", """
@@ -101,6 +103,7 @@ PAGES = {
   <table style="width:900px"><tr><th scope="col">Fee</th><th scope="col">Amount</th></tr><tr><td>Lab</td><td>100</td></tr></table>
   <p><img src="/media/spinner.gif" width="120" height="120" alt="Students walking across the quad"></p>
   <p><a href="/docs/handbook.pdf">Student handbook</a> and the <a href="/docs/tagged.pdf">course catalog (PDF)</a>.</p>
+  <p><a href="/docs/closed/minutes.pdf">Committee minutes (PDF)</a>, which robots.txt asks robots to leave alone.</p>
   <h1>A second main heading</h1>
   <p><a href="/about/" title="About us">About us</a></p>
 """, [("placeholder", "fix"), ("blockquote-style", "check"), ("aria-in-content", "check"), ("mobile-overflow", "fix"),
@@ -130,6 +133,13 @@ PAGES = {
 """, []),
 
     "empty/": ("Notes", "", [("blank-page", "fix")]),
+
+    # Another site's page: /goes-away/ redirects here under another host name, so nothing on it
+    # may be reported for this site. It is not linked from inside the site.
+    "elsewhere/": ("Partner school", """
+  <h2></h2>
+  <p>This page belongs to a different site and has an empty heading of its own.</p>
+""", None),
 
     # A landing page: the post body is empty and the content sits in a second content area,
     # where the content checks must look too.
@@ -171,7 +181,7 @@ PAGES = {
     "private/": ("Staff only", "<p>robots.txt asks robots to stay out of this page.</p>", None),
 }
 
-ROBOTS = "User-agent: *\nDisallow: /private/\n"
+ROBOTS = "User-agent: *\nDisallow: /private/\nDisallow: /docs/closed/\n"
 
 
 def _pdf(tagged):
@@ -192,14 +202,15 @@ def build(root):
         d = os.path.join(root, path)
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as fh:
-            fh.write((HEAD + body + FOOT) % {"title": title, "png": PNG})
+            fh.write((HEAD + body + FOOT) % {"title": title, "png": PNG, "path": path})
     with open(os.path.join(root, "robots.txt"), "w", encoding="utf-8") as fh:
         fh.write(ROBOTS)
     os.makedirs(os.path.join(root, "media"), exist_ok=True)
     with open(os.path.join(root, "media", "spinner.gif"), "wb") as fh:
         fh.write(GIF)
     os.makedirs(os.path.join(root, "docs"), exist_ok=True)
-    for name, tagged in (("handbook.pdf", False), ("tagged.pdf", True)):
+    os.makedirs(os.path.join(root, "docs", "closed"), exist_ok=True)
+    for name, tagged in (("handbook.pdf", False), ("tagged.pdf", True), ("closed/minutes.pdf", False)):
         with open(os.path.join(root, "docs", name), "wb") as fh:
             fh.write(_pdf(tagged))
     return root
@@ -222,6 +233,13 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         type(self).requests.append((self.path, self.headers.get("User-Agent", "")))
+        if self.path.startswith("/goes-away/"):
+            # The same server under another name is another site as far as the checks can tell.
+            self.send_response(302)
+            self.send_header("Location", "http://localhost:%d/elsewhere/" % self.server.server_address[1])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         super().do_GET()
 
 

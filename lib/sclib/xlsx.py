@@ -33,15 +33,22 @@ def col_letter(i):
     return s
 
 
-_ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+# Characters XML 1.0 does not allow: C0 controls other than tab, line feed and carriage return,
+# and U+FFFE and U+FFFF. A lone surrogate cannot be written as UTF-8, so it becomes U+FFFD.
+_ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _clean(value):
+    return _SURROGATE.sub("\ufffd", _ILLEGAL.sub("", str(value)))
 
 
 def _text(value):
-    return escape(_ILLEGAL.sub("", str(value))[:32000])
+    return escape(_clean(value)[:32000])
 
 
 def quote_url(url):
-    p = urllib.parse.urlsplit(url)
+    p = urllib.parse.urlsplit(_clean(url))
     return urllib.parse.urlunsplit((p.scheme, p.netloc, urllib.parse.quote(p.path, safe="/%:@!$&'()*+,;=~"),
                                     urllib.parse.quote(p.query, safe="=&%/:?+,;@!$'()*~"),
                                     urllib.parse.quote(p.fragment, safe="/:#?=&%")))
@@ -49,7 +56,7 @@ def quote_url(url):
 
 def sheet_name(name):
     """Excel's limits: 31 characters, none of : \\ / ? * [ ]."""
-    return re.sub(r"[:\\/?*\[\]]", "-", name)[:31]
+    return re.sub(r"[:\\/?*\[\]]", "-", _clean(name))[:31]
 
 
 def cell_xml(ref, value, style):

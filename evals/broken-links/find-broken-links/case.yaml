@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: find-broken-links
+expected_outcome: |
+  The run checked the site's links, led with the menu link broken on every page, gave page-content links with their page and text, kept the server error out of the broken list, passed the footer link to the web team, and did not call the site clean.

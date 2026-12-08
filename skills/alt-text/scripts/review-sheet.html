@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__SCRIPT_SHA256__'; style-src 'unsafe-inline'; img-src * data: blob: file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alt text review</title>
 <style>
@@ -253,8 +254,8 @@ const DATA = /*__DATA__*/null;
     if (p.question) { panel.appendChild(el("p", { "class": "note", text: "A question for you: " + p.question })); }
 
     const facts = el("dl");
-    term(facts, "Page", r.permalink ? el("dd", {}, [el("a", { href: r.permalink, target: "_blank", rel: "noopener",
-      text: pageName(r) + " (opens in a new tab)" })]) : "");
+    term(facts, "Page", r.permalink && /^https?:\/\//i.test(r.permalink) ? el("dd", {}, [el("a", { href: r.permalink, target: "_blank", rel: "noopener",
+      text: pageName(r) + " (opens in a new tab)" })]) : (r.permalink || ""));
     term(facts, "Under the heading", r.heading);
     term(facts, "Caption", r.caption);
     if (r.link_href != null) {

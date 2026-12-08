@@ -42,7 +42,9 @@ folder, `Documents/site-optimization/alt-text/<site>-<date>/`, unless `--out` na
 examples below call that folder `RUN`.
 
 The script waits a second between requests and follows the site's robots.txt. Use
-`--ignore-robots` only when the person says the site is theirs.
+`--ignore-robots` only when the person says the site is theirs. It requests only http and https
+addresses, and no host on a private, loopback or link-local network address unless the site
+itself is on one; it checks each redirect the same way. Each response has a size limit.
 
 ## The rules, and why
 
@@ -145,8 +147,10 @@ Open each file and look at it before drafting anything for it. A file name, a ca
 nearby sentence is context, not the image: flyers carry dates only the pixels show, and
 `headshot.jpg` can be a group photo.
 
-The run names any image it skipped for size or could not fetch. Nobody has seen those. Do not
-draft from the file name. Ask the person what the image shows, or leave it out and say so.
+The run names any image it skipped for size or could not fetch, including an address that
+returned a web page in place of an image (a sign-in page, for one), which is not saved. Nobody
+has seen those. Do not draft from the file name. Ask the person what the image shows, or leave
+it out and say so.
 
 ### 4. Ask before you guess
 

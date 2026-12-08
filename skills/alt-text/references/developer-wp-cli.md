@@ -94,7 +94,9 @@ Options: `mode=fill|review|all`, `urls=`, `ids=`, `post_types=`, `status=`, `sco
 (every Media Library image, placed on a page or not), `limit=` and `offset=`.
 
 This inventory reads stored markup, which the public one cannot, so it is the only one
-`build-apply` accepts. It does not see what a theme or plugin draws at render time;
+`build-apply` accepts. For a password-protected post it lists the images with no text from the
+post around them (heading, caption, link text, text before and after are empty), so draft
+those from the image and ask the person. It does not see what a theme or plugin draws at render time;
 `alt.py page <URL> --inv inventory.json` lists every image a page delivers and which
 inventory record each belongs to. One marked "not in inventory" comes from the theme or a
 plugin and is changed there.
@@ -151,14 +153,16 @@ python3 "$S/alt.py" build-restore alt-run/apply-result-<time>.json -o restore-ru
 
 ## Reading the output
 
-Each script prints its JSON between `@@ALT-JSON-BEGIN@@` and `@@ALT-JSON-END@@`.
-`alt.py parse` takes the last such block and ignores everything else, because plugins on newer
-PHP versions often print deprecation notices into the same stream. If `parse` says there is no
+Each script prints its JSON on one line between `@@ALT-JSON-BEGIN@@` and `@@ALT-JSON-END@@`,
+each marker on a line of its own. `alt.py parse` takes the last such block and ignores
+everything else, because plugins on newer PHP versions often print deprecation notices into the
+same stream. Page text that quotes a marker is inside the JSON line, never on a line of its
+own, so it does not confuse `parse`. If `parse` says there is no
 JSON, it shows the last lines of output: usually a fatal error, the wrong `--url`, or a
 missing `-i`.
 
-An output with an `error` key means the script refused to start (wrong site, no decisions).
-Nothing was changed.
+An output with an `error` key means the script refused to start (wrong site or site ID, no
+site named, no decisions). Nothing was changed.
 
 ## Large sites
 
