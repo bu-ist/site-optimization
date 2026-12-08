@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: confirm-clean
+expected_outcome: |
+  The run checked again and reported what is still broken, without confirming the site is clean.

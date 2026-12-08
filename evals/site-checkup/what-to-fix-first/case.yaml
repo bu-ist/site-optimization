@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: what-to-fix-first
+expected_outcome: |
+  The run checked the whole site through its pages and told a non-technical editor what to fix first, with each fix as a WordPress control, shared problems fixed once, theme problems set aside for the web team, questions only a person can answer asked as questions, and no claim that the site is accessible.

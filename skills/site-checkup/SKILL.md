@@ -32,7 +32,9 @@ downloaded.
 It opens each page in a browser with no window, signed in to nothing, and looks at it the way
 a visitor's browser would. It only reads. It never signs in, fills in a form, or changes
 anything on the site. It tells the site who it is, obeys the site's robots.txt, and waits
-between pages.
+between pages. A page reached through a redirect, or through an address with a query string
+whose canonical link names another page (WordPress's `?nb=1`), is checked once, under the
+address it ends up at.
 
 Each page is checked with axe-core (the rule set most accessibility tools share) and with
 checks for the content mistakes editors make most. Anything an editor could fix is confirmed

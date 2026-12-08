@@ -40,7 +40,7 @@ import urllib.request
 from html import escape
 from html.parser import HTMLParser
 
-from . import VERSION, PROJECT_URL, default_out
+from . import VERSION, PROJECT_URL, run_folder
 from . import checkup as ck
 from . import crawl as web
 from . import profiles
@@ -236,6 +236,7 @@ class LinkFinder(HTMLParser):
     def __init__(self, base):
         HTMLParser.__init__(self, convert_charrefs=True)
         self.base, self.stack, self.found, self.open_a = base, [], [], []
+        self.canonical = ""
 
     def _join(self, value):
         value = re.sub(r"[\t\r\n]", "", value.strip())
@@ -257,6 +258,8 @@ class LinkFinder(HTMLParser):
         if tag == "base" and a.get("href"):
             self.base = urllib.parse.urljoin(self.base, a["href"].strip())
             return
+        if tag == "link" and "canonical" in a.get("rel", "").lower().split() and not self.canonical:
+            self.canonical = self._join(a.get("href", "")) or ""
         if tag in ("img", "svg"):
             for entry in self.open_a:
                 entry.image = True
@@ -287,13 +290,18 @@ class LinkFinder(HTMLParser):
                 break
 
 
-def parse_links(html_text, base):
+def parse_page(html_text, base):
+    """(every address found, the page's canonical address or "")."""
     finder = LinkFinder(base)
     finder.feed(html_text)
     # On Python 3.9 feed() stops at a bare "<![endif]-->" (an old Internet Explorer comment
     # some themes still print) and holds the rest of the page back; close() parses it.
     finder.close()
-    return finder.found
+    return finder.found, finder.canonical
+
+
+def parse_links(html_text, base):
+    return parse_page(html_text, base)[0]
 
 
 def shown_text(f):
@@ -553,33 +561,40 @@ def crawl(site, fetcher, ctx, max_pages, max_links, log):
             rec["note"] = "not a web page"
         elif not web.in_site(r.final, start):
             rec["note"] = "redirects to %s, outside the site" % r.final
-        elif (page_address(r.final, start, None) or r.final) in read_finals:
-            rec["note"] = "the same page as another address"
         else:
+            found, canonical = parse_page(decode(r), r.final)
             # A page reached through a redirect is named by where it ends up: that is the page
-            # an editor can find in WordPress, not the old address that led to it.
+            # an editor can find in WordPress, not the old address that led to it. One reached
+            # with a query string whose canonical link names another page of the site
+            # (WordPress's ?nb=1, for one) is that page.
             page = page_address(r.final, start, None) or r.final
-            read_finals.add(page)
-            seen.add(page_address(r.final, start, ctx.skip) or r.final)
-            found = [f for f in parse_links(decode(r), r.final) if f.tag in ("a", "img", "iframe") and f.attr != "srcset"]
-            parsed[page] = found
-            start_read = start_read or url == start
-            rec["links"] = len({f.url for f in found})
-            for f in found:
-                key = None if (f.tag != "a" or f.nofollow) else page_address(f.url, start, ctx.skip)
-                if not key or key in seen:
-                    continue
-                p = urllib.parse.urlsplit(key)
-                if p.query:
-                    # Calendars and filters make endless addresses for one page; a few are enough.
-                    known = variants.setdefault(p.path, set())
-                    if len(known) >= MAX_QUERY_VARIANTS:
-                        variant_skips += 1
-                        seen.add(key)
+            if canonical and urllib.parse.urlsplit(page).query:
+                page = page_address(canonical, start, None) or page
+            if page in read_finals:
+                rec["note"] = "the same page as another address"
+            else:
+                read_finals.add(page)
+                seen.add(page_address(r.final, start, ctx.skip) or r.final)
+                seen.add(page_address(page, start, ctx.skip) or page)
+                found = [f for f in found if f.tag in ("a", "img", "iframe") and f.attr != "srcset"]
+                parsed[page] = found
+                start_read = start_read or url == start
+                rec["links"] = len({f.url for f in found})
+                for f in found:
+                    key = None if (f.tag != "a" or f.nofollow) else page_address(f.url, start, ctx.skip)
+                    if not key or key in seen:
                         continue
-                    known.add(p.query)
-                seen.add(key)
-                queue.append(key)
+                    p = urllib.parse.urlsplit(key)
+                    if p.query:
+                        # Calendars and filters make endless addresses for one page; a few are enough.
+                        known = variants.setdefault(p.path, set())
+                        if len(known) >= MAX_QUERY_VARIANTS:
+                            variant_skips += 1
+                            seen.add(key)
+                            continue
+                        known.add(p.query)
+                    seen.add(key)
+                    queue.append(key)
         log("[%d] %s %s" % (len(pages), site.page_label(url), rec["note"] or "%d links" % rec["links"]))
     if not start_read:
         return {"pages": pages, "failed": True}
@@ -1308,8 +1323,8 @@ def _fetcher(site, ctx, args, log):
 
 
 def _out_dir(args, site):
-    return os.path.abspath(os.path.expanduser(args.out)) if args.out else os.path.join(
-        default_out("links"), "%s-%s" % (web.site_slug(site.url), datetime.date.today().isoformat()))
+    return os.path.abspath(os.path.expanduser(args.out)) if args.out else run_folder(
+        "links", "%s-%s" % (web.site_slug(site.url), datetime.date.today().isoformat()))
 
 
 def _crawl(args, site, ctx, fetcher, out_dir, log):

@@ -26,7 +26,7 @@ import urllib.parse
 import zlib
 from html import escape
 
-from . import AXE_JS, AXE_RUN_JS, PAGE_CHECKS_JS, VERSION, PROJECT_URL, default_out
+from . import AXE_JS, AXE_RUN_JS, PAGE_CHECKS_JS, VERSION, PROJECT_URL, run_folder
 from . import catalog as cat
 from . import chrome as browser
 from . import crawl as web
@@ -214,8 +214,9 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True,
     """One page: load, audit, measure at phone width, then load again to confirm.
 
     With `read` (the page addresses already checked) and `start`, a page reached through a
-    redirect is named by where it ends up, and one that ends up at a page already checked is
-    marked `duplicate` and not checked again."""
+    redirect is named by where it ends up, a page reached with a query string by its canonical
+    address, and one that ends up at a page already checked is marked `duplicate` and not
+    checked again."""
     visit = visit or url
     t0 = time.time()
     rec = {"url": url, "error": "", "status": 0}
@@ -238,6 +239,13 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True,
                 return rec
             elif read is not None and start:
                 landed = web.clean_page_url(res["url"], start, None, keep_query=True)
+                # An address with a query string whose canonical link names another page of the
+                # site (WordPress's ?nb=1, tracking or sort parameters) is that page, not a new one.
+                canonical = ((res.get("page") or {}).get("page") or {}).get("canonical") or ""
+                if landed and canonical and urllib.parse.urlsplit(landed).query:
+                    named = web.clean_page_url(canonical, start, None, keep_query=True)
+                    if named and named != landed:
+                        landed = named
                 if landed and landed != rec["url"]:
                     rec["url"], rec["asked"] = landed, url
                 if landed in read:
@@ -750,6 +758,10 @@ def reading_issues(items):
 
 
 def edit_hint(group):
+    team = [i for i in group["items"] if i.get("bucket") == TEAM and i.get("reason")]
+    if team:
+        return "%s Pass it to %s; editing a page will not change it." % (
+            team[0]["reason"], team[0].get("owner") or "whoever maintains the site")
     kinds = {i["kind"] for i in group["items"]}
     if any(i.get("sitewide") for i in group["items"]):
         kind = next(i["kind"] for i in group["items"] if i.get("sitewide"))
@@ -986,7 +998,8 @@ def findings_json(ctx, site, items, records, pdfs, summary):
         return {"title": g["title"], "check": g["check"], "standard": g["standard"], "harm": g["harm"],
                 "score": g["score"], "pages": len(g["pages"]), "places": len(g["items"]), "why": g["why"],
                 "fix": g["fix"], "ask": g["ask"], "requirement": g.get("requirement") or "",
-                "where_to_edit": edit_hint(g), "example_pages": g["pages"][:5]}
+                "where_to_edit": edit_hint(g), "parts": sorted({i["where"] for i in g["items"] if i.get("where")}),
+                "example_pages": g["pages"][:5]}
     keep = ("page", "check", "title", "bucket", "required", "standard", "harm", "where", "kind", "text", "detail",
             "selector", "html", "fix", "ask", "reason", "owner", "rule", "sitewide", "group_pages", "pdf")
     return {"tool": "site-optimization", "version": VERSION, "site": site, "date": summary["date"].isoformat(),
@@ -1096,7 +1109,7 @@ def cmd_scan(args):
     ok, why = web.probe(site, ctx.profile)
     if not ok:
         sys.exit(why)
-    out_dir = args.out or os.path.join(default_out("checkups"), "%s-%s" % (web.site_slug(site), datetime.date.today().isoformat()))
+    out_dir = args.out or run_folder("checkups", "%s-%s" % (web.site_slug(site), datetime.date.today().isoformat()))
     os.makedirs(out_dir, exist_ok=True)
     log("Checking %s, up to %d pages" % (site, args.max_pages))
     robots = web.Robots(site, ignore=args.ignore_robots)

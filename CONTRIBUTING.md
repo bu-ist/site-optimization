@@ -66,6 +66,13 @@ When you add a check:
 The tool's own reports are checked with axe-core in the tests. A report with an
 accessibility violation fails the build.
 
+## Evals
+
+The tests check what the scripts print. The evals check what Claude does with them: whether
+a request reaches the right skill, whether the answer is plain and correct, and whether it
+is better than Claude's answer without the plugin. They use your Claude account and cost
+money, so they are not part of the test run. See [evals/README.md](evals/README.md).
+
 ## Skills
 
 Each skill is a folder under `skills/` with a `SKILL.md`. Its description says what the

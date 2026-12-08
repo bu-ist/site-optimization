@@ -52,7 +52,8 @@ The check only reads. It does not sign in, click or change anything.
    ```
 
    A site. The home page and the pages its menu links to are measured once each, five pages
-   unless you pass `--pages`:
+   unless you pass `--pages`. An address with a query string whose canonical link names
+   another page (WordPress's `?nb=1`) counts as that page:
 
    ```
    python3 "${CLAUDE_SKILL_DIR}/scripts/speed.py" site https://www.example.edu/department/

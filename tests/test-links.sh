@@ -96,6 +96,34 @@ ctx = L.Context(PROFILE)
 site = L.Site(S, PROFILE)
 
 
+# A second run the same day gets its own folder, and the PDF check its own files, so the
+# first run's report survives for comparison.
+import sclib, datetime as _dt
+from sclib import pdf as P
+_home = tempfile.mkdtemp()
+_old_home = os.environ.get("HOME")
+os.environ["HOME"] = _home
+try:
+    first = sclib.run_folder("checkups", "dept-2026-12-08")
+    os.makedirs(first)
+    check(sclib.run_folder("checkups", "dept-2026-12-08") == first, "an empty folder was not reused")
+    open(os.path.join(first, "findings.json"), "w").close()
+    second = sclib.run_folder("checkups", "dept-2026-12-08")
+    check(second == first + "-2", "a second run the same day would write into the first run's folder: %s" % second)
+    os.makedirs(second)
+    open(os.path.join(second, "findings.json"), "w").close()
+    check(sclib.run_folder("checkups", "dept-2026-12-08") == first + "-3", "a third run did not get -3")
+    _pdfs = os.path.join(_home, "pdfs")
+    _two = [P.triage(b"%PDF-1.4\nnot really a pdf", n, n) for n in ("a.pdf", "b.pdf")]
+    r1 = P.write_reports(_two, _pdfs, date=_dt.date(2026, 12, 8))
+    r2 = P.write_reports(_two, _pdfs, date=_dt.date(2026, 12, 8))
+    check(r1["report"] != r2["report"] and os.path.exists(r1["report"]),
+          "a second PDF check the same day overwrote the first one's report")
+finally:
+    os.environ["HOME"] = _old_home
+    shutil.rmtree(_home, ignore_errors=True)
+
+
 def decide(url, text="link", status="404 not found"):
     item = {"url": url, "page": PAGE, "text": text, "status": status, "redirect": ""}
     return L.decide(item, site, FakeChecker(site, None, ctx.tables))
@@ -360,6 +388,7 @@ def other_sites(h, nth):
 EXT = Server(other_sites)
 
 PAGE_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>%(title)s</title>
+<link rel="canonical" href="%(canonical)s">
 <!--[if lt IE 9]><script src="/ie.js"></script><![endif]-->
 </head><body>
 <header role="banner"><nav aria-label="Main"><ul class="menu">
@@ -391,7 +420,8 @@ HOME = """
 """
 PAGES = {
     "/": ("Home", HOME),
-    "/about/": ("About", '<p>Back to the <a href="/">home page</a>. Meet the <a href="/staff/">staff</a>.</p>'),
+    "/about/": ("About", '<p>Back to the <a href="/">home page</a>. Meet the <a href="/staff/">staff</a>. '
+                         'Read <a href="/history/?nb=1">how we began</a>.</p>'),
     "/staff/": ("Staff", '<p>Our staff and <a href="/old-history/">our history</a>.</p>'),
     "/history/": ("History", '<p>The <a href="/history-gone/">founding letter</a>.</p>'),
     "/cal/": ("Calendar", "<p>%s</p>" % " ".join('<a href="/cal/?month=%d">Month %d</a>' % (m, m) for m in range(1, 9))),
@@ -426,11 +456,14 @@ def the_site(h, nth):
         return html("Sorry, you are not allowed to preview drafts.", 403)
     if path == "/media/ok.gif":
         return 200, {"Content-Type": "image/gif"}, "GIF89a"
+    if path == "/history/?nb=1":   # WordPress answers ?nb=1 with the page itself, canonical link and all
+        path = "/history/"
     if path in PAGES:
         title, body = PAGES[path]
         if path.startswith("/slow/"):
             return html("<html><body><main>%s</main></body></html>" % body)
-        return html(PAGE_HTML % {"title": title, "body": body % {"ext": EXT.base} if path == "/" else body, "ext": EXT.base})
+        return html(PAGE_HTML % {"title": title, "body": body % {"ext": EXT.base} if path == "/" else body, "ext": EXT.base,
+                                 "canonical": path})
     return html("<html><body><h1>Page not found</h1></body></html>", 404)
 
 
@@ -598,6 +631,9 @@ check(contacted == {"127.0.0.1"}, "the scan contacted another host: %r" % (conta
 on_pages = {r["On page"] for r in CSV}
 check(BASE + "old-history/" not in on_pages and BASE + "history/" in on_pages,
       "a page was named by the address that redirects to it: %r" % sorted(p for p in on_pages if "history" in p))
+# --- and one reached with a query string by its canonical address, read once
+check(not [p for p in on_pages if "?nb=1" in p] and len([r for r in CSV if r["url"].endswith("/history-gone/")]) == 1,
+      "a page reached as ?nb=1 was read as a page of its own: %r" % sorted(r["On page"] for r in CSV if r["url"].endswith("/history-gone/")))
 
 # --- --max-pages counts pages read: missing pages and redirects requested on the way do not use it up
 check(len(CRAWL["page_list"]) > pages_read, "the fixture site no longer has addresses that are not pages")

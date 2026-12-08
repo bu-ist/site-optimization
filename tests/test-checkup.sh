@@ -50,6 +50,11 @@ for key in ("fix_first", "worth_fixing", "easier_reading", "questions", "web_tea
     check(key in d, "findings.json has no %s" % key)
 # The summary is read whole, so every single occurrence is kept out of it, in a file of its own.
 check("items" not in d, "findings.json carries every occurrence; they belong in items.jsonl")
+# The footer image is the theme's. Its entry must say so, or it reads as the editor's own image problem.
+team_img = [g for g in d["web_team"] if g["check"] == "image-alt"]
+check(team_img and "footer" in team_img[0]["where_to_edit"].lower() and "editing a page will not change it" in team_img[0]["where_to_edit"]
+      and team_img[0]["parts"] == ["Site footer"],
+      "the web team's image entry does not say it is in the footer and is not the editor's: %r" % (team_img[:1],))
 import os
 lines = [json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[1]), d.get("items_file") or "items.jsonl"), encoding="utf-8")]
 listed = sum(g["places"] for k in ("fix_first", "worth_fixing", "easier_reading", "questions", "web_team") for g in d[k])
@@ -70,6 +75,8 @@ if sys.argv[2] == "bu":
 urls = [r["url"] for r in (json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[1]), "pages.jsonl"), encoding="utf-8")) if "url" in r]
 check(not [u for u in urls if u.endswith("/about")] and len(urls) == len(set(urls)),
       "a page was checked twice or named by an address that redirects to it: %r" % sorted(urls))
+# "/clean/?nb=1" names "/clean/" as its canonical address, as WordPress does: it is that page.
+check(not [u for u in urls if "?" in u], "a page reached with a query string was checked as a page of its own: %r" % [u for u in urls if "?" in u])
 sys.exit(bad)
 PY
 done
