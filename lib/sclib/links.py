@@ -516,7 +516,10 @@ def crawl(site, fetcher, ctx, max_pages, max_links, log):
     queue, seen, variants = collections.deque([start]), {start}, {}
     pages, parsed, read_finals = [], collections.OrderedDict(), set()
     robots_pages, variant_skips, refusals, stopped = [], 0, 0, ""
-    while queue and len(pages) < max_pages:
+    start_read = False
+    # The limit counts pages read. Redirects, missing pages, duplicates and files are requested
+    # too, but they are not pages, and counting them would leave real pages unread.
+    while queue and len(parsed) < max_pages:
         url = queue.popleft()
         if not fetcher.allowed(url):
             robots_pages.append(url)
@@ -547,10 +550,14 @@ def crawl(site, fetcher, ctx, max_pages, max_links, log):
         elif (page_address(r.final, start, None) or r.final) in read_finals:
             rec["note"] = "the same page as another address"
         else:
-            read_finals.add(page_address(r.final, start, None) or r.final)
+            # A page reached through a redirect is named by where it ends up: that is the page
+            # an editor can find in WordPress, not the old address that led to it.
+            page = page_address(r.final, start, None) or r.final
+            read_finals.add(page)
             seen.add(page_address(r.final, start, ctx.skip) or r.final)
             found = [f for f in parse_links(decode(r), r.final) if f.tag in ("a", "img", "iframe") and f.attr != "srcset"]
-            parsed[url] = found
+            parsed[page] = found
+            start_read = start_read or url == start
             rec["links"] = len({f.url for f in found})
             for f in found:
                 key = None if (f.tag != "a" or f.nofollow) else page_address(f.url, start, ctx.skip)
@@ -568,7 +575,7 @@ def crawl(site, fetcher, ctx, max_pages, max_links, log):
                 seen.add(key)
                 queue.append(key)
         log("[%d] %s %s" % (len(pages), site.page_label(url), rec["note"] or "%d links" % rec["links"]))
-    if start not in parsed:
+    if not start_read:
         return {"pages": pages, "failed": True}
 
     targets = collections.OrderedDict()
@@ -883,7 +890,8 @@ def decide(item, site, chk):
         elif pl.attr == "srcset":
             out.append(_set(it, TEAM, "An image size listed only in a srcset, which the theme or WordPress writes."))
             it["detail"] = problem_text(res, thing)
-        elif not it["text"] and thing == "page" and not pl.image and status == "found":
+        elif not it["text"] and thing in ("page", "file") and not pl.image and status == "found":
+            # An empty link shows nothing, whether it points at a page or a file.
             out.append(_set(it, DROP, "A link with no text on the page: stray markup a visitor cannot see."))
         elif draft:
             out.append(_set(it, FIX, DRAFT_PROBLEM, ("%s %s" % (DRAFT_FIX, ck.WHERE_TO_EDIT.get(pl.kind, "")
@@ -1313,7 +1321,7 @@ def _crawl(args, site, ctx, fetcher, out_dir, log):
     csv_path = os.path.join(out_dir, "%s-crawl-%s.csv" % (web.site_slug(site.url), today))
     write_csv(csv_path, result["rows"])
     summary = {"site": site.url, "date": today, "source": "crawl", "csv": os.path.basename(csv_path),
-               "pages": sum(1 for p in result["pages"] if p["url"] in result["parsed"]),
+               "pages": len(result["parsed"]),
                "page_list": result["pages"], "links": result["links"], "left": result["left"],
                "max_pages": args.max_pages, "max_links": args.max_links, "robots_pages": result["robots_pages"],
                "variant_skips": result["variant_skips"], "over_limit": result["over_limit"],
@@ -1348,6 +1356,7 @@ def cmd_preflight(args):
     print("Robots:  %s" % ("robots.txt allows the check." if allowed else
                            "robots.txt asks automated visitors to stay out. If it is your own site, add "
                            "--ignore-robots to the scan."))
+    print("Pace:    %s" % web.robots_pace(robots, per_page=1.0, faster=1)[1])
     if ctx.profile.get("_names"):
         print("Profile: %s" % ", ".join(ctx.profile["_names"]))
     print("No browser is needed for this check.")

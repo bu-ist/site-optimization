@@ -378,7 +378,7 @@ HOME = """
 <a href="/docs/report/?version=2019">the 2019 report</a>. Use the <a href="/lookup/?id=7">course lookup</a>.</p>
 <p><a href="/private/">Staff notes</a> <a href="/intranet/">Intranet</a> <a href="/loop-a/">Loop</a>
 <a href="/moved/">Moved page</a> <a href="/?page_id=5&amp;preview=true">New programs page</a>
-<a href="/empty-target/"></a></p>
+<a href="/empty-target/"></a> <a href="/uploads/gone-scaled.jpeg"></a></p>
 <p><img src="/media/gone.png" alt="Campus map"> <img src="/media/ok.gif" alt=""></p>
 <p><a href="mailto:office@example.org">Email the office</a> <a href="tel:+15555550100">Call us</a>
 <a href="#top">Back to top</a></p>
@@ -392,7 +392,8 @@ HOME = """
 PAGES = {
     "/": ("Home", HOME),
     "/about/": ("About", '<p>Back to the <a href="/">home page</a>. Meet the <a href="/staff/">staff</a>.</p>'),
-    "/staff/": ("Staff", "<p>Our staff.</p>"),
+    "/staff/": ("Staff", '<p>Our staff and <a href="/old-history/">our history</a>.</p>'),
+    "/history/": ("History", '<p>The <a href="/history-gone/">founding letter</a>.</p>'),
     "/cal/": ("Calendar", "<p>%s</p>" % " ".join('<a href="/cal/?month=%d">Month %d</a>' % (m, m) for m in range(1, 9))),
     "/docs/report/": ("Annual report", "<p>The report.</p>"),
     "/lookup/?id=7": ("Course lookup", "<p>Courses.</p>"),
@@ -415,6 +416,8 @@ def the_site(h, nth):
         return redirect("/loop-a/")
     if path == "/moved/":
         return redirect("/about/", 301)
+    if path == "/old-history/":
+        return redirect("/history/", 301)
     if path == "/intranet/":
         return redirect("/wp-login.php?redirect_to=%2Fintranet%2F")
     if path.startswith("/wp-login.php"):
@@ -560,6 +563,8 @@ check(EXT.paths("GET").count("/fine") == 0, "a link that answers HEAD was also f
 check(EXT.base + "/flaky" in dropped and dropped[EXT.base + "/flaky"]["reason"].startswith("Works on a second check")
       and EXT.base + "/flaky" not in reported, "a link that failed once and then loaded was reported")
 check(BASE + "empty-target/" in dropped and BASE + "empty-target/" not in reported, "an empty, invisible link was reported")
+check(BASE + "uploads/gone-scaled.jpeg" in dropped and BASE + "uploads/gone-scaled.jpeg" not in reported,
+      "an empty, invisible link to a file was reported")
 # --- theme output: the footer link is one row for the web team
 r = team.get(BASE + "footer-gone/")
 check(r is not None and r["pages"] == pages_read and r["where"] == "Site footer" and "not found (404)" in r["what_is_wrong"],
@@ -571,7 +576,7 @@ check(EXT.hits["/gone"] >= 2, "a broken link to another site was reported after 
 
 # --- the crawl: which pages were read
 read = [p["url"] for p in CRAWL["page_list"]]
-check(pages_read == 11, "expected 11 pages read, got %d: %r" % (pages_read, read))
+check(pages_read == 12, "expected 12 pages read, got %d: %r" % (pages_read, read))
 check(not [u for u in read if "utm_" in u] and not [p for p in SITE.paths("GET") if "utm_" in p]
       and len([p for p in SITE.paths("HEAD") if "utm_" in p]) == 1,
       "a link with tracking parameters was read as another page, or was not checked as a link")
@@ -588,6 +593,22 @@ check(len(SITE.log) > 20 and len(EXT.log) > 8 and all("site-optimization" in ua 
 check("/robots.txt" in SITE.paths() and "/robots.txt" not in EXT.paths(), "robots.txt was not read for the site")
 check(SITE.peak == 1 and EXT.peak == 1, "a host got two requests at once (site %d, other %d)" % (SITE.peak, EXT.peak))
 check(contacted == {"127.0.0.1"}, "the scan contacted another host: %r" % (contacted - {"127.0.0.1"}))
+
+# --- a page reached through a redirect is named by where it ends up, never by the old address
+on_pages = {r["On page"] for r in CSV}
+check(BASE + "old-history/" not in on_pages and BASE + "history/" in on_pages,
+      "a page was named by the address that redirects to it: %r" % sorted(p for p in on_pages if "history" in p))
+
+# --- --max-pages counts pages read: missing pages and redirects requested on the way do not use it up
+check(len(CRAWL["page_list"]) > pages_read, "the fixture site no longer has addresses that are not pages")
+rc, said = run(["scan", BASE, "--out", os.path.join(work, "limit"), "--delay", "0", "--external-delay", "0",
+                "--profile", "none", "--max-pages", str(pages_read)])
+with open(os.path.join(work, "limit", "crawl-summary.json"), encoding="utf-8") as fh:
+    LIMIT = json.load(fh)
+# Addresses still queued when the limit is reached are counted as left: whether each is a page
+# is not known until it is requested.
+check(rc == 0 and LIMIT["pages"] == pages_read,
+      "--max-pages %d read %d pages and left %d: %s" % (pages_read, LIMIT["pages"], LIMIT["left"], said[-300:]))
 
 # --- the CSV has the columns reduce reads, one row per link and page
 check(list(CSV[0].keys()) == L.CSV_COLUMNS and L.CSV_COLUMNS == ["status", "url", "link text", "redirect", "On page"],
@@ -710,6 +731,33 @@ fetcher.forgive()
 fetcher.fetch(dead, "HEAD")
 check(fetcher.requests["127.0.0.1:1"] == 4, "a silent host was not asked again before the second check")
 check(L.Fetcher(BASE, web.Robots(BASE, ignore=True)).fetch(BASE + "about/").state == "ok", "--ignore-robots does not fetch")
+# --- robots.txt wildcards (RFC 9309): `*` matches any run, `$` ends, longest rule wins, Allow wins a tie
+wild = web.Robots(BASE, ignore=True)
+wild.ignore = False
+wild.parse("User-agent: SomeBot\nDisallow: /\n\nUser-agent: *\nDisallow: /*/calendar/?*\nDisallow: /*.pdf$\n"
+           "Disallow: /private/\nAllow: /private/open/\nCrawl-delay: 4\n")
+for url, expect in (("https://x.test/fitrec/calendar/?month=3", False), ("https://x.test/fitrec/calendar/", True),
+                    ("https://x.test/a/b.pdf", False), ("https://x.test/a/b.pdf?x=1", True),
+                    ("https://x.test/private/x", False), ("https://x.test/private/open/x", True),
+                    ("https://x.test/robots.txt", True), ("https://x.test/", True)):
+    check(wild.allowed(url) is expect, "robots.txt rule matched wrongly for %s" % url)
+check(wild.delay == 4.0, "Crawl-delay of the * group was not read: %r" % wild.delay)
+named = web.Robots(BASE, ignore=True)
+named.ignore = False
+named.parse("User-agent: *\nDisallow: /\n\nUser-agent: site-optimization\nDisallow: /nope/\n")
+check(named.allowed("https://x.test/yes/") and not named.allowed("https://x.test/nope/"),
+      "a group naming site-optimization did not replace the * group")
+
+# --- a robots.txt wait is reported, with the time it adds, before a check starts
+slow = web.Robots(BASE, ignore=True)
+slow.ignore, slow.loaded, slow.delay = False, True, 15.0
+fine, said = web.robots_pace(slow, per_page=1.0, faster=1)
+check(not fine and "15 seconds" in said and "about 38 minutes" in said and "about 1 hour 40 minutes" in said
+      and "--delay 1" in said, "a 15-second Crawl-delay was not reported with its cost: %r" % said)
+slow.delay = 3.0
+check(web.robots_pace(slow, per_page=4.0, faster=2)[0], "a wait shorter than a page already takes was reported as slow")
+slow.loaded = False
+check(web.robots_pace(slow, per_page=1.0, faster=1)[0], "a site with no robots.txt was reported as slow")
 
 # --- the script an editor is told to run finds the library and answers
 script = os.path.join(ROOT, "skills", "broken-links", "scripts", "linkcheck.py")

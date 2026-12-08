@@ -10,7 +10,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import urllib.robotparser
 
 from . import AGENT_TOKEN
 
@@ -75,12 +74,17 @@ def login_pattern(profile=None):
 
 
 class Robots(object):
-    """robots.txt for one site. Unreadable or missing means everything is allowed, as the
-    standard says; `ignore` is for an owner checking their own site."""
+    """robots.txt for one site, read as RFC 9309 says. Unreadable or missing means everything
+    is allowed; `ignore` is for an owner checking their own site.
+
+    The standard library's parser does not understand `*` and `$` in paths, so a rule such as
+    `Disallow: /*/events/` was never obeyed; the rules are matched here instead. The group for
+    this tool's name is used when there is one, otherwise the `*` group; the longest matching
+    rule decides, and Allow wins a tie."""
 
     def __init__(self, start, ignore=False, timeout=15):
         self.ignore, self.loaded, self.delay = ignore, False, None
-        self._rp = urllib.robotparser.RobotFileParser()
+        self.rules = []                       # (allow, pattern, compiled), for the chosen group
         if ignore:
             return
         p = urllib.parse.urlsplit(start)
@@ -91,16 +95,91 @@ class Robots(object):
                 text = r.read(512 << 10).decode("utf-8", "replace")
         except (urllib.error.URLError, OSError, ValueError):
             return
-        self._rp.parse(text.splitlines())
+        self.parse(text)
+
+    def parse(self, text):
+        groups, agents, rules, in_rules = [], [], [], False
+        for raw in text.splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if ":" not in line:
+                continue
+            key, value = (x.strip() for x in line.split(":", 1))
+            key = key.lower()
+            if key == "user-agent":
+                if in_rules:
+                    groups.append((agents, rules))
+                    agents, rules, in_rules = [], [], False
+                agents.append(value.lower())
+            elif key in ("allow", "disallow", "crawl-delay") and agents:
+                in_rules = True
+                rules.append((key, value))
+        if agents:
+            groups.append((agents, rules))
+        name = ROBOTS_NAME.lower()
+        mine = [r for a, r in groups if name in a]
+        chosen = mine or [r for a, r in groups if "*" in a]
+        self.rules, self.delay = [], None
+        for rules in chosen:
+            for key, value in rules:
+                if key == "crawl-delay":
+                    try:
+                        self.delay = max(self.delay or 0.0, float(value))
+                    except ValueError:
+                        pass
+                elif value:
+                    self.rules.append((key == "allow", value, _robots_pattern(value)))
         self.loaded = True
-        try:
-            d = self._rp.crawl_delay(ROBOTS_NAME)
-            self.delay = float(d) if d else None
-        except (TypeError, ValueError):
-            self.delay = None
 
     def allowed(self, url):
-        return self.ignore or not self.loaded or self._rp.can_fetch(ROBOTS_NAME, url)
+        if self.ignore or not self.loaded:
+            return True
+        p = urllib.parse.urlsplit(url)
+        path = (p.path or "/") + ("?" + p.query if p.query else "")
+        if path == "/robots.txt":
+            return True
+        best = None
+        for allow, pattern, rx in self.rules:
+            if rx.match(path):
+                key = (len(pattern), allow)
+                if best is None or key > best:
+                    best = key
+        return best is None or best[1]
+
+
+def _robots_pattern(value):
+    """A robots.txt path as a regular expression: `*` is any run of characters and a final `$`
+    ends the match; everything else is literal and matched from the start of the path."""
+    anchored = value.endswith("$")
+    body = value[:-1] if anchored else value
+    return re.compile("".join(".*" if c == "*" else re.escape(c) for c in body) + ("$" if anchored else ""))
+
+
+def duration_text(seconds):
+    """A rough length of time in words: "about 40 minutes", "about 1 hour 40 minutes"."""
+    minutes = max(1, int(round(seconds / 60.0)))
+    if minutes < 60:
+        return "about %d minute%s" % (minutes, "" if minutes == 1 else "s")
+    hours, minutes = divmod(minutes, 60)
+    text = "about %d hour%s" % (hours, "" if hours == 1 else "s")
+    return text + (" %d minutes" % minutes if minutes else "")
+
+
+def robots_pace(robots, per_page, faster):
+    """What robots.txt means for how long a check takes, said before the check starts.
+
+    `per_page` is the seconds a page takes without any requested wait; `faster` is the
+    --delay to suggest for the person's own site. Returns (fine, text): fine is False when
+    robots.txt keeps the check out or makes it markedly slower."""
+    if robots.ignore:
+        return True, "robots.txt is being ignored (--ignore-robots)."
+    if not robots.loaded:
+        return True, "The site has no readable robots.txt, so nothing slows the check down."
+    delay = robots.delay or 0.0
+    if delay <= per_page:
+        return True, "robots.txt asks for no wait longer than the check already takes between pages."
+    return False, ("robots.txt asks automated visitors to wait %g seconds between pages, so 150 pages (the "
+                   "default limit) take %s and 400 pages take %s. If the site is yours, --delay %g goes faster."
+                   % (delay, duration_text(150 * delay), duration_text(400 * delay), faster))
 
 
 class Pacer(object):

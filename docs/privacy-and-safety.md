@@ -52,11 +52,15 @@ delete them whenever you like, and `--out` puts them somewhere else.
 
 - Every request says what it is: `site-optimization/<version>` and the address of this project.
   A site owner who sees it in their logs can find out what it was.
-- The site's `robots.txt` is obeyed, including a request to go slowly. You can override that
-  for a site that is yours.
+- The site's `robots.txt` is obeyed: pages it asks robots to skip are skipped, and the site
+  checkup, broken-link check and page-speed check wait as long as its `Crawl-delay` asks. You
+  can override both for a site that is yours.
 - The checks wait between pages (one second unless the site asks for longer) and stop at a
   page limit (150 unless you raise it).
 - A site that asks the link check to slow down three times ends the check early.
+
+The exact user agent, every check's defaults and the options that change them are in the
+README under [How it identifies itself and how fast it goes](../README.md#how-it-identifies-itself-and-how-fast-it-goes).
 
 Do not use these tools to hammer a site that is not yours.
 

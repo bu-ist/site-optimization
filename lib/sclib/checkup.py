@@ -210,8 +210,12 @@ def recheck_keys(result):
     return out
 
 
-def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True):
-    """One page: load, audit, measure at phone width, then load again to confirm."""
+def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True, read=None, start=None):
+    """One page: load, audit, measure at phone width, then load again to confirm.
+
+    With `read` (the page addresses already checked) and `start`, a page reached through a
+    redirect is named by where it ends up, and one that ends up at a page already checked is
+    marked `duplicate` and not checked again."""
     visit = visit or url
     t0 = time.time()
     rec = {"url": url, "error": "", "status": 0}
@@ -225,6 +229,14 @@ def check_page(chrome, url, ctx, axe, first, overflow, visit=None, confirm=True)
             rec.update(axe=res["axe"], page=res["page"], status=res["status"], final=res["url"])
             if ctx.login.search(res["url"]):
                 rec["error"] = "redirects to a sign-in page"
+            elif read is not None and start:
+                landed = web.clean_page_url(res["url"], start, None)
+                if landed and landed != rec["url"]:
+                    rec["url"], rec["asked"] = landed, url
+                if landed in read:
+                    rec["duplicate"] = True
+                    rec["seconds"] = round(time.time() - t0, 1)
+                    return rec
             chrome.viewport(320)
             time.sleep(0.6)
             rec["mobile"] = chrome.evaluate(overflow)
@@ -255,6 +267,7 @@ def crawl(start, args, ctx, log):
             "take a while. If it is your own site, --delay 2 goes faster." % robots.delay)
     axe, first, overflow = read(AXE_JS), audit_expression(ctx), overflow_expression(ctx)
     queue, seen, records, skipped = [start], {start}, [], []
+    checked, duplicates = set(), 0
     if args.pages:
         with open(args.pages, encoding="utf-8") as fh:
             queue = [web.normalize_url(u) for u in fh if u.strip()]
@@ -262,7 +275,8 @@ def crawl(start, args, ctx, log):
     run_id = str(int(time.time()))
     chrome = browser.open_browser(args.chrome, user_agent=args.user_agent)
     try:
-        while queue and len(records) < args.max_pages:
+        # The limit counts pages read; an address that fails to load is recorded but not counted.
+        while queue and sum(1 for r in records if r.get("page")) < args.max_pages:
             url = queue.pop(0)
             if not robots.allowed(url):
                 skipped.append(url)
@@ -271,7 +285,16 @@ def crawl(start, args, ctx, log):
             # --fresh adds a query string the site ignores, so a cache in front of the site
             # fetches the page again instead of serving a stored copy.
             visit = url + ("&" if "?" in url else "?") + "site-optimization=" + run_id if args.fresh else url
-            rec = check_page(chrome, url, ctx, axe, first, overflow, visit=visit)
+            rec = check_page(chrome, url, ctx, axe, first, overflow, visit=visit, read=checked, start=start)
+            if rec.get("duplicate"):
+                # An old address that redirects to a page already checked: one load, no record.
+                duplicates += 1
+                log("[-] %s is %s, already checked" % (web.page_label(url, start), web.page_label(rec["url"], start)))
+                if queue:
+                    time.sleep(max(0.0, gap - (time.time() - t0)))
+                continue
+            checked.add(rec["url"])
+            seen.add(rec["url"])
             records.append(rec)
             log("[%d] %s %s%s" % (len(records), web.page_label(url, start), rec.get("status") or "",
                                   (" ERROR " + rec["error"]) if rec["error"] else ""))
@@ -287,6 +310,9 @@ def crawl(start, args, ctx, log):
         chrome.close()
     if skipped:
         log("%s not checked because robots.txt asks robots to stay out." % plural(len(skipped), "page"))
+    if duplicates:
+        log("%s led to pages already checked and %s not checked again." % (
+            plural(duplicates, "old address", "old addresses"), "was" if duplicates == 1 else "were"))
     return records, len(queue), skipped
 
 
@@ -1012,6 +1038,8 @@ def cmd_preflight(args):
                            "none found. Install Google Chrome (https://www.google.com/chrome/)."))
     ok, why = web.probe(site, ctx.profile)
     print("Site:    %s" % why)
+    if ok:
+        print("Pace:    %s" % web.robots_pace(web.Robots(site), per_page=4.0, faster=2)[1])
     if ctx.profile.get("_names"):
         print("Profile: %s" % ", ".join(ctx.profile["_names"]))
     return 0 if (path and ok) else 1

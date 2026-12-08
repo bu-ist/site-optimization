@@ -36,6 +36,53 @@ are set aside in their own list to pass to whoever maintains the site.
   half of accessibility problems. Every report says what was checked and what still needs a
   person. See [what the checks cannot tell you](docs/what-the-checks-cannot-tell.md).
 
+## How it identifies itself and how fast it goes
+
+Read this before checking a large site, or a site that limits automated visitors.
+
+**Who it says it is.** Every request names the tool and links to this project, so a site
+owner who sees it in their logs can find out what it was:
+
+- The checks that need no browser (broken links, alt text, PDFs) send
+  `Mozilla/5.0 (compatible; site-optimization/<version> (+https://github.com/bu-ist/site-optimization))`.
+- The checks that load pages in Chrome or Edge (site checkup, page check, page speed) send the
+  browser's own user agent, with `HeadlessChrome` written as `Chrome`, followed by
+  `site-optimization/<version> (+https://github.com/bu-ist/site-optimization)`.
+
+A web team that wants to allow the checks through a firewall or bot rule can match on
+`site-optimization/`.
+
+**How fast it goes.** Each check waits between pages and stops at a page limit:
+
+| Check | Wait between pages on the site | Stops after | Other sites it contacts |
+|---|---|---|---|
+| Site checkup | 1 second, or longer if the site's `robots.txt` asks | 150 pages | None. Each page loads with its images, styles and scripts, as in a browser. |
+| Broken links | 1 second, or longer if `robots.txt` asks | 150 pages, 5,000 links | 1 second between requests to any one other site, one request at a time per site |
+| Page speed (site) | 1 second, or longer if `robots.txt` asks | 5 pages, each loaded 3 times | None beyond what the page itself loads |
+| Alt text | 1 second | 150 pages | None |
+| PDF check | 1 second between downloads | The files named | None |
+
+**When `robots.txt` asks for a long wait.** A site's `robots.txt` can set a `Crawl-delay`, and
+the site checkup, broken-link check and page-speed check obey it. A large site with a long
+delay takes a long time: at 15 seconds a page, 400 pages take about an hour and forty minutes.
+Before a check starts, its readiness test says how much time the wait adds. If the site is yours, say so and ask Claude not to wait;
+Claude then passes `--delay 2` to the site checkup or `--delay 1` to the broken-link check,
+which takes 400 pages from over an hour and a half to about half an hour or less.
+
+**Changing the defaults.**
+
+| Option | What it does |
+|---|---|
+| `--delay S` | Seconds between pages, in place of the default and any `robots.txt` delay. Lower it only for a site that is yours. |
+| `--max-pages N` | Read up to N pages. Set it above the site's page count to cover the whole site; otherwise the report covers the first N pages found. |
+| `--external-delay S` | Broken links only: seconds between requests to any one other site. |
+| `--ignore-robots` | Read pages `robots.txt` asks robots to skip. Only for a site that is yours. |
+
+**If the site pushes back.** Going faster or reading more pages can trip a site's rate limit or
+bot protection. The signs are many links answering 403 or 429, or many pages that time out.
+Run again with a larger `--delay`, or ask the site's web team to allow `site-optimization/`.
+The broken-link check stops on its own when a site asks it to slow down three times.
+
 ## What you need
 
 - Claude with the ability to run programs on your own computer: the **Code** tab of the

@@ -63,6 +63,10 @@ for phrase in ("is accessible", "is compliant", "passes wcag"):
 if sys.argv[2] == "bu":
     check(d.get("profile"), "the profile is not named in findings.json")
     check(any(g.get("requirement") for g in d["fix_first"]), "no finding quotes the organization's own rule")
+# "/about" redirects to "/about/", which is checked anyway: it is loaded once and not recorded.
+urls = [r["url"] for r in (json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[1]), "pages.jsonl"), encoding="utf-8")) if "url" in r]
+check(not [u for u in urls if u.endswith("/about")] and len(urls) == len(set(urls)),
+      "a page was checked twice or named by an address that redirects to it: %r" % sorted(urls))
 sys.exit(bad)
 PY
 done

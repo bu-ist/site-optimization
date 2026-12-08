@@ -53,9 +53,14 @@ see. Those go in a list for the person to open themselves.
    If preflight reports a problem, tell the person what it said in plain words and stop there.
    The lines it can print are explained under "When something goes wrong" below.
 
-3. Run the scan. Tell the person it has started and that it makes about one request a second,
-   so a site of a hundred pages takes several minutes. Run it in the background if you can
-   and wait for it to finish.
+3. Before starting, read preflight's `Pace:` line. When the site's robots.txt asks for a wait
+   between pages, it says how long that makes the scan. Tell the person, and ask whether the
+   site is theirs; if it is, pass `--delay 1`. If the person knows the site has more than 150
+   pages, pass `--max-pages` above that number, or the report covers only the first 150 pages
+   found. Settle both now: changing them later means starting again.
+
+   Run the scan. Tell the person it has started, the pace, and the page limit. Run it in the
+   background if you can and wait for it to finish.
 
    ```
    python3 "${CLAUDE_SKILL_DIR}/scripts/linkcheck.py" scan https://www.example.edu/department/

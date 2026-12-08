@@ -121,6 +121,7 @@ PAGES = {
   <h2>Getting here</h2>
   <p>Take the number 57 bus to Example Street. <a href="/contact/">Contact the front desk</a>
   if you need step-free access and someone will meet you at the side door.</p>
+  <p>Read <a href="/about">about the department</a> or see <a href="/landing/">what the department offers</a>.</p>
   <ul><li>Bicycle racks are beside the main door.</li><li>Paid parking is across the street.</li></ul>
   <figure><img src="%(png)s" width="300" height="200" alt="The department's brick building, seen from Example Street">
   <figcaption>The main entrance.</figcaption></figure>
@@ -129,6 +130,12 @@ PAGES = {
 """, []),
 
     "empty/": ("Notes", "", [("blank-page", "fix")]),
+
+    # A landing page: the post body is empty and the content sits in a second content area.
+    "landing/": ("What we offer", """</div><div class="post-content">
+  <p>The department offers courses, workshops and advising for students in every year of study,
+  and each one is described on its own page.</p>
+""", []),
 
     "old-test-page/": ("OLD test page", """
   <p>This page holds text that was used while the site was being built and was never removed
